@@ -35,7 +35,7 @@ import QRCode from "qrcode";
 import { APP_VERSION } from "@/lib/version";
 import { PLAN_PRICES } from "@/lib/plan";
 import { RETAIL_PACKS, type PackId } from "@/lib/tariffs";
-import { payQrPayload, type PayInfo } from "@/lib/pay";
+import { payInfoComplete, payQrPayload, type PayInfo } from "@/lib/pay";
 import { cn } from "@/lib/utils";
 import {
   type Lang,
@@ -655,48 +655,68 @@ function PaywallDialog({
   refresh: () => Promise<void>;
 }) {
   const { lang } = useLang();
+  const [copied, setCopied] = useState<"phone" | "card" | null>(null);
+  const [qrData, setQrData] = useState<string | null>(null);
+  const [showQr, setShowQr] = useState(false);
+  const [isMobile, setIsMobile] = useState(true);
   const [pcNote, setPcNote] = useState<string | null>(null);
-  // v49: покупка пакета Звёздами — какой счёт открываем, что показать в ответ
-  const [paying, setPaying] = useState<PackId | null>(null);
+  // v49.1: покупка пакета — два способа. method "stars" — счёт XTR через
+  // openInvoice, "rub" — перевод по реквизитам (чат владельца + заявка в админку).
+  const [paying, setPaying] = useState<{ pack: PackId; method: "stars" | "rub" } | null>(null);
   const [packNote, setPackNote] = useState<string | null>(null);
-  // v49.3: QR-код СВОЙ У КАЖДОГО ТАРИФА. planQrs — готовые картинки QR
-  // («start» 690 ₽ / «salon» 2490 ₽), openPlanQr — какой из них раскрыт.
-  const [planQrs, setPlanQrs] = useState<{ start: string | null; salon: string | null }>({
-    start: null,
-    salon: null,
-  });
-  const [openPlanQr, setOpenPlanQr] = useState<"start" | "salon" | null>(null);
+  const requisitesReady = pay ? payInfoComplete(pay) : false;
+  const qrPayload = pay ? payQrPayload(pay) : "";
   const isOpen = payload !== null;
 
-  // QR генерируем на клиенте по общероссийскому стандарту ST00012 («реквизиты
-  // в QR»): счёт получателя + СУММА тарифа + назначение платежа. Клиенту в
-  // приложении банка остаётся только подтвердить перевод — ничего вводить
-  // вручную не нужно.
+  // QR-код генерируем на клиенте из ссылки банка или телефона СБП.
+  // На телефоне свёрнут по умолчанию (свой же экран камерой не отсканировать),
+  // на компьютере (Telegram Desktop/Web) развёрнут сразу.
   useEffect(() => {
-    if (!isOpen || !pay || !pay.account) {
-      setPlanQrs({ start: null, salon: null });
+    if (!isOpen || !qrPayload) {
+      setQrData(null);
       return;
     }
     let alive = true;
-    const opts = {
+    QRCode.toDataURL(qrPayload, {
       width: 512,
       margin: 2,
       color: { dark: "#043E21", light: "#FFFFFF" },
-    };
-    Promise.all([
-      QRCode.toDataURL(payQrPayload(pay, PLAN_PRICES.start), opts),
-      QRCode.toDataURL(payQrPayload(pay, PLAN_PRICES.salon), opts),
-    ])
-      .then(([start, salon]) => {
-        if (alive) setPlanQrs({ start, salon });
+    })
+      .then((url) => {
+        if (alive) setQrData(url);
       })
       .catch(() => {
-        if (alive) setPlanQrs({ start: null, salon: null });
+        if (alive) setQrData(null);
       });
     return () => {
       alive = false;
     };
-  }, [isOpen, pay]);
+  }, [isOpen, qrPayload]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let mobile = true;
+    try {
+      const platform = getTelegramWebApp()?.platform ?? "";
+      if (platform) mobile = /android|ios/i.test(platform);
+      else mobile = window.matchMedia("(max-width: 767px)").matches;
+    } catch {
+      mobile = true;
+    }
+    setIsMobile(mobile);
+    setShowQr(!mobile);
+  }, [isOpen]);
+
+  const copyText = async (value: string, which: "phone" | "card") => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value.replace(/\s/g, ""));
+      setCopied(which);
+      setTimeout(() => setCopied(null), 2000);
+    } catch {
+      /* буфер обмена недоступен — номер и так виден текстом */
+    }
+  };
 
   // Готовый текст заявки — у каждого тарифа свой
   const planMessage = (planKey: "start" | "salon"): string => {
@@ -711,7 +731,7 @@ function PaywallDialog({
     return (
       `Здравствуйте! Хочу тариф «${planKey === "start" ? "Старт" : "Салон"}» ` +
       `GlamAI Studio — ${fmtRub(price)} ₽ ${term}${me ? `. Я: ${me}` : ""}. ` +
-      `Сейчас переведу оплату по QR-коду и пришлю сюда скриншот чека.`
+      `Сейчас переведу оплату по реквизитам и пришлю сюда скриншот чека.`
     );
   };
 
@@ -721,7 +741,7 @@ function PaywallDialog({
   // Telegram. Зачисление происходит на сервере (webhook successful_payment);
   // после закрытия окна просто обновляем профиль — остаток подтянется.
   const buyStars = async (packId: PackId): Promise<void> => {
-    setPaying(packId);
+    setPaying({ pack: packId, method: "stars" });
     setPackNote(null);
     try {
       const res = await fetch("/api/pay/stars", {
@@ -757,8 +777,19 @@ function PaywallDialog({
           // если платёж прошёл. Держим паузу: webhook успевает зачислить.
           setTimeout(() => void refresh(), 1200);
         });
+      } else if (app?.openTelegramLink) {
+        // v49.1: клиент без openInvoice (старые сборки Telegram) — открываем
+        // счёт-ссылку t.me/$… силами самого Telegram: окно оплаты всё равно
+        // откроется внутри приложения, «мёртвых» нажатий больше не будет.
+        try {
+          app.openTelegramLink(data.url);
+        } catch {
+          window.open(data.url, "_blank", "noopener");
+        }
+        setPackNote(t(lang, "pw.tabNote"));
+        setTimeout(() => void refresh(), 8000);
       } else {
-        // Старые клиенты Telegram без openInvoice: открываем счёт как ссылку
+        // Совсем старый клиент: обычная ссылка в новой вкладке.
         window.open(data.url, "_blank", "noopener");
         setPackNote(t(lang, "pw.tabNote"));
         setTimeout(() => void refresh(), 8000);
@@ -776,22 +807,10 @@ function PaywallDialog({
   // перехватившие протокол t.me). В обычном браузере: телефон — t.me
   // (на телефоне обработчик — сам Telegram), ПК — Telegram Web с копированием
   // текста заявки в буфер.
-  const handlePlanClick = (planKey: "start" | "salon"): void => {
-    // v49.3: при выборе тарифа раскрываем ЕГО QR с зашитой суммой и
-    // назначением — клиенту остаётся отсканировать и подтвердить в банке.
-    setOpenPlanQr(planKey);
-    // Заявка на подписку летит в /admin владельца: ID подставится сам.
-    // Fire-and-forget c keepalive — не мешаем открытию чата.
-    void fetch("/api/pay-request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan: planKey }),
-      keepalive: true,
-    }).catch(() => {});
-
+  const openOwnerChat = (message: string): void => {
     if (!ownerTg) return;
     const owner = ownerTg.replace(/^@/, "");
-    const tme = `https://t.me/${owner}?text=${encodeURIComponent(planMessage(planKey))}`;
+    const tme = `https://t.me/${owner}?text=${encodeURIComponent(message)}`;
 
     const app = getTelegramWebApp();
     if (app?.openTelegramLink) {
@@ -802,25 +821,70 @@ function PaywallDialog({
         /* упадём в обычную навигацию ниже */
       }
     }
-    // Телефон? (Telegram на телефоне сам обрабатывает t.me; в обычном браузере
-    // открываем ссылку в новой вкладке; на ПК — Telegram Web с копированием)
-    let mobile = true;
-    try {
-      const platform = getTelegramWebApp()?.platform ?? "";
-      mobile = platform
-        ? /android|ios/i.test(platform)
-        : window.matchMedia("(max-width: 767px)").matches;
-    } catch {
-      mobile = true;
-    }
-    if (mobile) {
+    if (isMobile) {
       window.open(tme, "_blank", "noopener");
       return;
     }
     // ПК в обычном браузере: t.me перехватывается сторонними клиентами (Unigram)
-    void navigator.clipboard?.writeText(planMessage(planKey)).catch(() => {});
+    void navigator.clipboard?.writeText(message).catch(() => {});
     setPcNote(t(lang, "pw.pcNote"));
     window.open(`https://web.telegram.org/k/#@${owner}`, "_blank", "noopener");
+  };
+
+  const handlePlanClick = (planKey: "start" | "salon"): void => {
+    // Заявка на подписку летит в /admin владельца: ID подставится сам.
+    // Fire-and-forget c keepalive — не мешаем открытию чата.
+    void fetch("/api/pay-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan: planKey }),
+      keepalive: true,
+    }).catch(() => {});
+
+    openOwnerChat(planMessage(planKey));
+  };
+
+  // v49.1: «Рублями» — путь, который уже работает у владельца (перевод по
+  // СБП/карте). Летит заявка на ПАКЕТ в /admin (владелец зачислит одной
+  // кнопкой «Выдать»), чат владельца открывается с готовым текстом про
+  // конкретный пакет: сумма и число генераций уже в сообщении.
+  const buyRub = (packId: PackId): void => {
+    const pack = RETAIL_PACKS.find((p) => p.id === packId);
+    if (!pack) return;
+    setPaying({ pack: packId, method: "rub" });
+    setPackNote(null);
+
+    void fetch("/api/pay-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan: packId }),
+      keepalive: true,
+    }).catch(() => {});
+
+    if (!ownerTg) {
+      // Чат владельца не задан — просто объясняем: реквизиты ниже в paywall.
+      setPackNote(
+        t(lang, "pw.rubOwnerNote", { title: packTitle(lang, pack.id) })
+      );
+      setPaying(null);
+      return;
+    }
+
+    const me = [
+      profile?.username ? `@${profile.username}` : null,
+      profile?.telegramId ? `ID ${profile.telegramId}` : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const msg =
+      t(lang, "pw.packMsg", {
+        title: packTitle(lang, pack.id),
+        price: fmtRub(pack.rub),
+        n: genCount(lang, pack.generations),
+      }) + (me ? ` ${t(lang, "pw.whoAmi", { me })}` : "");
+
+    openOwnerChat(msg);
+    setPaying(null);
   };
 
   return (
@@ -904,19 +968,34 @@ function PaywallDialog({
                     {genCount(lang, p.generations)} · {t(lang, `pw.pack.${p.id}.perk`)}
                   </p>
                 </div>
-                <Button
-                  className="glam-btn h-10 shrink-0 px-3 text-xs font-bold"
-                  disabled={paying !== null}
-                  onClick={() => void buyStars(p.id)}
-                  data-testid={`buy-${p.id}`}
-                >
-                  <Sparkles className="mr-1 h-3.5 w-3.5" aria-hidden />
-                  {paying === p.id
-                    ? t(lang, "pw.opening")
-                    : lang === "ru"
-                      ? `${fmtRub(p.rub)} ₽ · ${p.stars} ★`
+                {/* v49.1: два способа на выбор — Звёзды Telegram (мгновенно)
+                    или рубли переводом по реквизитам (если Звёзды недоступны). */}
+                <div className="flex w-[7.5rem] shrink-0 flex-col gap-1.5">
+                  <Button
+                    className="glam-btn h-9 w-full px-2 text-xs font-bold"
+                    disabled={paying !== null}
+                    onClick={() => void buyStars(p.id)}
+                    title={t(lang, "pw.payStarsHint")}
+                    data-testid={`buy-${p.id}`}
+                  >
+                    <Sparkles className="mr-1 h-3.5 w-3.5" aria-hidden />
+                    {paying?.pack === p.id && paying.method === "stars"
+                      ? t(lang, "pw.opening")
                       : `${p.stars} ★`}
-                </Button>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-9 w-full border-[#F6B93B]/45 bg-transparent px-2 text-xs font-bold text-[#F8F1E1] hover:bg-white/10"
+                    disabled={paying !== null}
+                    onClick={() => buyRub(p.id)}
+                    title={t(lang, "pw.payRubHint")}
+                    data-testid={`rub-${p.id}`}
+                  >
+                    {paying?.pack === p.id && paying.method === "rub"
+                      ? t(lang, "pw.opening")
+                      : `${fmtRub(p.rub)} ₽`}
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
@@ -955,29 +1034,6 @@ function PaywallDialog({
                   {t(lang, "pw.choose", { title: t(lang, p.titleKey), price: fmtRub(PLAN_PRICES[p.key]) })}
                 </Button>
               ) : null}
-              {/* v49.3: QR этого тарифа — раскрывается по кнопке «Выбрать». В код
-                  зашиты реквизиты, сумма и назначение: ничего вводить вручную */}
-              {openPlanQr === p.key && planQrs[p.key] && (
-                <div
-                  className="mt-3 flex flex-col items-center gap-2 rounded-xl border border-[#F8F1E1]/15 bg-[#06301B]/80 p-3"
-                  data-testid={`pay-qr-${p.key}`}
-                >
-                  <p className="text-xs font-semibold text-[#F8F1E1]">
-                    {t(lang, "req.qrTitle")} · {fmtRub(PLAN_PRICES[p.key])} ₽
-                  </p>
-                  <span className="rounded-2xl bg-white p-2 shadow">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={planQrs[p.key] as string}
-                      alt={t(lang, "req.qrTitle")}
-                      className="h-52 w-52"
-                    />
-                  </span>
-                  <p className="text-center text-xs leading-relaxed text-[#F8F1E1]/70">
-                    {t(lang, "req.qrAmtCap")}
-                  </p>
-                </div>
-              )}
             </div>
           ))}
         </div>
@@ -991,8 +1047,136 @@ function PaywallDialog({
             {t(lang, "pw.pcNote")}
           </p>
         )}
-        {/* v49.3: отдельный блок «Как оплатить» с текстовыми реквизитами УБРАН —
-            QR со всеми данными теперь у каждого тарифа в карточке */}
+        {/* Реквизиты: клиент видит КУДА и СКОЛЬКО переводить */}
+        <div className="mt-3 rounded-2xl border border-[#F8F1E1]/20 bg-[#06301B]/80 p-4" data-testid="pay-requisites">
+          <p className="text-sm font-bold text-[#F8F1E1]">{t(lang, "req.title")}</p>
+          {pay?.link && (
+            <a href={pay.link} target="_blank" rel="noreferrer" className="mt-3 block" data-testid="pay-sbp-link">
+              <Button className="glam-btn h-11 w-full text-sm font-bold">
+                {t(lang, "req.sbpBtn")}
+              </Button>
+            </a>
+          )}
+          {requisitesReady && pay ? (
+            <>
+              <ol className="mt-2 space-y-1 text-sm text-[#F8F1E1]/85">
+                {pay.link ? (
+                  <>
+                    <li>{t(lang, "req.stepLink1")}</li>
+                    <li>{t(lang, "req.stepLink2")}</li>
+                    <li>{t(lang, "req.stepLink3")}</li>
+                  </>
+                ) : pay.phone ? (
+                  <>
+                    <li>{t(lang, "req.stepPhone1")}</li>
+                    <li>{t(lang, "req.stepPhone2")}</li>
+                    <li>{t(lang, "req.stepPhone3")}</li>
+                    <li>{t(lang, "req.stepPhone4")}</li>
+                  </>
+                ) : (
+                  <>
+                    <li>{t(lang, "req.stepCard1")}</li>
+                    <li>{t(lang, "req.stepCard2")}</li>
+                    <li>{t(lang, "req.stepCard3")}</li>
+                  </>
+                )}
+              </ol>
+              <div className="mt-3 space-y-1.5 text-sm text-[#F8F1E1]">
+                {pay.bank && (
+                  <p>
+                    <span className="text-[#F8F1E1]/60">{t(lang, "req.bank")}:</span> {pay.bank}
+                  </p>
+                )}
+                {pay.holder && (
+                  <p>
+                    <span className="text-[#F8F1E1]/60">{t(lang, "req.holder")}:</span> {pay.holder}
+                  </p>
+                )}
+                {pay.phone && (
+                  <div className="flex items-center gap-2">
+                    <p>
+                      <span className="text-[#F8F1E1]/60">{t(lang, "req.phone")}:</span>{" "}
+                      <b className="font-mono tracking-wider">{pay.phone}</b>
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void copyText(pay.phone, "phone")}
+                      className="h-7 shrink-0 border-[#F8F1E1]/30 px-2 text-xs text-[#F8F1E1] hover:bg-white/10"
+                      aria-label={t(lang, "req.copyPhoneAria")}
+                    >
+                      {copied === "phone" ? t(lang, "req.copied") : t(lang, "req.copy")}
+                    </Button>
+                  </div>
+                )}
+                {pay.card && (
+                  <div className="flex items-center gap-2">
+                    <p>
+                      <span className="text-[#F8F1E1]/60">{t(lang, "req.card")}:</span>{" "}
+                      <b className="font-mono tracking-wider">{pay.card}</b>
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void copyText(pay.card, "card")}
+                      className="h-7 shrink-0 border-[#F8F1E1]/30 px-2 text-xs text-[#F8F1E1] hover:bg-white/10"
+                      aria-label={t(lang, "req.copyCardAria")}
+                    >
+                      {copied === "card" ? t(lang, "req.copied") : t(lang, "req.copy")}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <ol className="mt-2 space-y-1 text-sm text-[#F8F1E1]/85">
+              {pay?.link ? (
+                <li>{t(lang, "req.stepLink1")}</li>
+              ) : (
+                <li>{t(lang, "req.stepNone1")}</li>
+              )}
+              <li>
+                2. {pay?.link ? t(lang, "req.stepNone2b") : t(lang, "req.stepNone2")}
+              </li>
+              <li>3. {t(lang, "req.stepNone3")}</li>
+            </ol>
+          )}
+          {/* QR-код оплаты: со ссылки банка или с телефона СБП */}
+          {qrPayload && (
+            <div className="mt-3 rounded-xl border border-[#F8F1E1]/15 bg-[#043E21]/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-[#F8F1E1]">{t(lang, "req.qrTitle")}</p>
+                {isMobile && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowQr((v) => !v)}
+                    className="h-7 shrink-0 border-[#F8F1E1]/30 px-2 text-xs text-[#F8F1E1] hover:bg-white/10"
+                    data-testid="pay-qr-toggle"
+                  >
+                    {showQr ? t(lang, "req.qrHide") : t(lang, "req.qrShow")}
+                  </Button>
+                )}
+              </div>
+              {showQr && qrData && (
+                <div className="mt-2 flex flex-col items-center gap-2" data-testid="pay-qr">
+                  <span className="rounded-2xl bg-white p-2 shadow">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={qrData} alt={t(lang, "req.qrTitle")} className="h-40 w-40" />
+                  </span>
+                  <p className="text-center text-xs text-[#F8F1E1]/70" data-testid="pay-qr-caption">
+                    {pay?.link ? t(lang, "req.qrCapLink") : t(lang, "req.qrCapPhone")}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+          {!requisitesReady && (
+            <p className="mt-2 rounded-xl bg-[#2E2210]/95 p-2.5 text-xs text-[#E3D0A6]">
+              {t(lang, "req.notSet")}
+            </p>
+          )}
+        </div>
 
         <p className="mt-2 text-center text-xs text-muted-foreground">
           {t(lang, "pw.footer")}

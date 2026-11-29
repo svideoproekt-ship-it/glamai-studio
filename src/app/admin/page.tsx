@@ -10,6 +10,7 @@ import { KeyRound, Loader2, RefreshCw, Sparkles, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PLAN_PRICES, planLabel } from "@/lib/plan";
+import { packById } from "@/lib/tariffs";
 import { saveImageFile } from "@/lib/download";
 import { payQrPayload, type PayInfo } from "@/lib/pay";
 import { formatImportReport, parseStudioList, type StudioImportReport } from "@/lib/studio-import";
@@ -382,6 +383,38 @@ export default function AdminPage() {
           })
         : "";
       setNotice(`Подписка выдана ✅${until ? ` — действует до ${until}` : ""}`);
+      await loadList();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка операции");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // v49.1: выдача розничного пакета по заявке «Оплатить рублями» — зачисляем
+  // купленный баланс (генерации) одной кнопкой, сроки подписки не трогаем.
+  const handleRequestGrantPack = async (r: PayRequest) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "grant_pack",
+          user: String(r.telegramId),
+          pack: r.plan,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error ?? "Не удалось выдать пакет");
+      await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request_done", id: r.id }),
+      });
+      setNotice(`Пакет выдан ✅ +${data.generations} генераций на баланс`);
       await loadList();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ошибка операции");
@@ -996,6 +1029,52 @@ export default function AdminPage() {
                 </p>
                 <div className="space-y-2">
                   {requests.map((r) => {
+                    // v49.1: заявка может быть на тариф (start/salon) или на
+                    // розничный пакет (gen1/five74/start46) — рендерим по-разному.
+                    const pack = packById(r.plan);
+                    if (pack) {
+                      return (
+                        <div
+                          key={r.id}
+                          className="flex flex-wrap items-center gap-2 rounded-xl border border-[#F6B93B]/35 bg-[#06301B]/70 p-3"
+                          data-testid={`req-row-${r.id}`}
+                        >
+                          <div className="min-w-40">
+                            <p className="text-sm font-semibold">{r.firstName ?? "Мастер"}</p>
+                            <p className="text-xs text-[#F8F1E1]/60">
+                              {r.username ? `@${r.username} · ` : ""}ID {r.telegramId} ·{" "}
+                              {fmtDateTime(r.createdAt)}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-[#F6B93B]/20 px-2.5 py-1 text-xs font-semibold text-[#F8F1E1]">
+                            Пакет «{pack.title}» · {pack.generations} ген · {pack.rub.toLocaleString("ru-RU")} ₽
+                          </span>
+                          <div className="ml-auto flex flex-wrap gap-2">
+                            <Button
+                              size="sm"
+                              className="glam-btn"
+                              disabled={busy}
+                              onClick={() => void handleRequestGrantPack(r)}
+                              data-testid={`req-grant-pack-${r.id}`}
+                            >
+                              Выдать · +{pack.generations} ген.
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="border-[#F8F1E1]/30 text-[#F8F1E1] hover:bg-white/10"
+                              disabled={busy}
+                              onClick={() =>
+                                void act({ action: "request_dismiss", id: r.id }, "Заявка скрыта")
+                              }
+                              data-testid={`req-dismiss-${r.id}`}
+                            >
+                              Скрыть
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    }
                     const planKey = r.plan === "salon" ? "salon" : "start";
                     const price = Math.round((PLAN_PRICES[planKey] * (Number(grantDays) || 30)) / 30);
                     return (

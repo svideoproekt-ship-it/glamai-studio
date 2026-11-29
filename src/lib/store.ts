@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 import postgres from "postgres";
 import { checkAllowance, currentYm, TRIAL_LIMIT, type UserPlanState } from "@/lib/plan";
 import { cleanStudioSlug, type StudioImportReport } from "@/lib/studio-import";
-import { STUDIO_TRIAL_BONUS, type PackId } from "@/lib/tariffs";
+import { STUDIO_TRIAL_BONUS, type PackId, type RetailPack } from "@/lib/tariffs";
 
 export interface UserRow {
   telegramId: number;
@@ -401,6 +401,31 @@ export async function grantPlan(
   };
 }
 
+/**
+ * v49.1: выдача розничного ПАКЕТА вручную — по заявке «Оплатить рублями».
+ * Пишем запись в glam_payments (идемпотентность по charge_id, метка manual-*)
+ * и зачисляем генерации на купленный баланс. Возвращает id пользователя
+ * и сколько генераций зачислено, либо null — пользователь не найден.
+ */
+export async function grantPack(
+  user: string,
+  pack: RetailPack
+): Promise<{ id: number; generations: number } | null> {
+  const id = await resolveUser(user);
+  if (id === null) return null;
+  const credited = await creditPaidGenerations({
+    telegramId: id,
+    pack: pack.id,
+    generations: pack.generations,
+    stars: 0,
+    rub: pack.rub,
+    chargeId: `manual-${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+  });
+  // credited === false возможно только при конфликте charge_id, а он у нас
+  // уникален — значит, зачисление состоялось. Пользователь точно существует.
+  return { id, generations: pack.generations };
+}
+
 /** Отключает подписку (для тестов и ошибочных выдач): возврат на пробный тариф. */
 export async function revokeSubscription(user: string): Promise<number | null> {
   const id = await resolveUser(user);
@@ -579,7 +604,7 @@ export interface PayRequestRow {
  */
 export async function createPayRequest(
   u: { telegramId: number; username: string | null; firstName: string | null },
-  plan: "start" | "salon"
+  plan: "start" | "salon" | PackId
 ): Promise<void> {
   const sql = getSql();
   await ensureSchema();

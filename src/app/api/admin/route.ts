@@ -7,9 +7,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE, signAdmin, verifyAdmin } from "@/lib/auth";
 import { getPayInfo } from "@/lib/pay";
+import { packById } from "@/lib/tariffs";
 import {
   adminStats,
   grantBonus,
+  grantPack,
   grantPlan,
   importStudios,
   listPayRequests,
@@ -87,6 +89,7 @@ export async function POST(req: NextRequest) {
     secret?: string;
     user?: string;
     plan?: string;
+    pack?: string;
     days?: number;
     id?: number;
     amount?: number;
@@ -128,6 +131,29 @@ export async function POST(req: NextRequest) {
         );
       }
       return NextResponse.json({ ok: true, id: grant.id, untilIso: grant.untilIso });
+    }
+    if (body.action === "grant_pack") {
+      // v49.1: выдача розничного пакета по заявке «Оплатить рублями» —
+      // зачисляем купленный баланс (paid_generations), сроки не трогаем.
+      const pack = packById(String(body.pack ?? ""));
+      if (!pack) {
+        return NextResponse.json(
+          { ok: false, error: "Неизвестный пакет — обновите страницу админки." },
+          { status: 400 }
+        );
+      }
+      const grant = await grantPack(body.user ?? "", pack);
+      if (grant === null) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "Пользователь не найден. Нужен @username или Telegram ID мастера из заявки — мастер должен хотя бы раз войти на сайт.",
+          },
+          { status: 404 }
+        );
+      }
+      return NextResponse.json({ ok: true, id: grant.id, generations: grant.generations });
     }
     if (body.action === "revoke") {
       const id = await revokeSubscription(body.user ?? "");
