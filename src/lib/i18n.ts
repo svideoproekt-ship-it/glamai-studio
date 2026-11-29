@@ -709,10 +709,10 @@ const DICT: Record<string, Record<Lang, string>> = {
     fr: "4. La formule est activée manuellement, généralement en 5 à 15 minutes.",
   },
   "req.stepCard1": {
-    ru: "1. Переведите сумму за месяц по реквизитам ниже.",
-    en: "1. Transfer the monthly amount using the details below.",
-    de: "1. Überweise den Monatsbetrag mit den Daten unten.",
-    fr: "1. Virez le montant mensuel aux coordonnées ci-dessous.",
+    ru: "1. Переведите сумму выбранного тарифа по реквизитам ниже.",
+    en: "1. Transfer the amount of your chosen plan using the details below.",
+    de: "1. Überweise den Betrag des gewählten Tarifs mit den Daten unten.",
+    fr: "1. Virez le montant de la formule choisie aux coordonnées ci-dessous.",
   },
   "req.stepCard2": {
     ru: "2. Нажмите «Выбрать тариф» — откроется чат, отправьте скриншот чека.",
@@ -765,11 +765,17 @@ const DICT: Record<string, Record<Lang, string>> = {
     de: "Von anderem Handy oder PC: Kamera darauf richten — die Überweisungsnummer erscheint; füge sie in deiner Banking-App ein.",
     fr: "Depuis un autre téléphone ou un ordinateur : visez avec l'appareil — le numéro de virement apparaît ; collez-le dans votre banque.",
   },
+  "req.qrCapCard": {
+    ru: "С другого телефона или с компьютера: наведите камеру — появится номер карты, введите его в своём банке.",
+    en: "From another phone or a computer: point the camera — the card number appears; enter it in your banking app.",
+    de: "Von anderem Handy oder PC: Kamera darauf richten — die Kartennummer erscheint; gib sie in deiner Banking-App ein.",
+    fr: "Depuis un autre téléphone ou un ordinateur : visez avec l'appareil — le numéro de carte apparaît ; saisissez-le dans votre banque.",
+  },
   "req.notSet": {
-    ru: "Реквизиты не заданы на сервере. Владелец: добавьте PAYMENT_PHONE и/или PAYMENT_BANK, PAYMENT_CARD_NUMBER, PAYMENT_CARD_OWNER в Vercel → Settings → Environment Variables и сделайте Redeploy — реквизиты появятся здесь.",
-    en: "Transfer details are not set on the server. Owner: add PAYMENT_PHONE and/or PAYMENT_BANK, PAYMENT_CARD_NUMBER, PAYMENT_CARD_OWNER in Vercel → Settings → Environment Variables, then redeploy.",
-    de: "Überweisungsdaten sind nicht gesetzt. Inhaber: PAYMENT_PHONE und/oder PAYMENT_BANK, PAYMENT_CARD_NUMBER, PAYMENT_CARD_OWNER in Vercel → Settings → Environment Variables setzen und neu deployen.",
-    fr: "Coordonnées non définies sur le serveur. Propriétaire : ajoutez PAYMENT_PHONE et/ou PAYMENT_BANK, PAYMENT_CARD_NUMBER, PAYMENT_CARD_OWNER dans Vercel → Settings → Environment Variables, puis redéployez.",
+    ru: "Реквизиты не заданы на сервере. Владелец: добавьте PAYMENT_BANK, PAYMENT_CARD_NUMBER и PAYMENT_CARD_OWNER в Vercel → Settings → Environment Variables и сделайте Redeploy — реквизиты появятся здесь.",
+    en: "Transfer details are not set on the server. Owner: add PAYMENT_BANK, PAYMENT_CARD_NUMBER and PAYMENT_CARD_OWNER in Vercel → Settings → Environment Variables, then redeploy.",
+    de: "Überweisungsdaten sind nicht gesetzt. Inhaber: PAYMENT_BANK, PAYMENT_CARD_NUMBER und PAYMENT_CARD_OWNER in Vercel → Settings → Environment Variables setzen und neu deployen.",
+    fr: "Coordonnées non définies sur le serveur. Propriétaire : ajoutez PAYMENT_BANK, PAYMENT_CARD_NUMBER et PAYMENT_CARD_OWNER dans Vercel → Settings → Environment Variables, puis redéployez.",
   },
   "pw.footer": {
     ru: "Звёзды Telegram — мгновенно и прямо в боте. Перевод по реквизитам — включается вручную, обычно 5–15 минут.",

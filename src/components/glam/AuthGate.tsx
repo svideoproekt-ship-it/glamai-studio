@@ -655,7 +655,7 @@ function PaywallDialog({
   refresh: () => Promise<void>;
 }) {
   const { lang } = useLang();
-  const [copied, setCopied] = useState<"phone" | "card" | null>(null);
+  const [copied, setCopied] = useState<"card" | null>(null);
   const [qrData, setQrData] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [isMobile, setIsMobile] = useState(true);
@@ -667,7 +667,7 @@ function PaywallDialog({
   const qrPayload = pay ? payQrPayload(pay) : "";
   const isOpen = payload !== null;
 
-  // QR-код генерируем на клиенте из ссылки банка или телефона СБП.
+  // QR-код генерируем на клиенте из ссылки банка или номера карты.
   // На телефоне свёрнут по умолчанию (свой же экран камерой не отсканировать),
   // на компьютере (Telegram Desktop/Web) развёрнут сразу.
   useEffect(() => {
@@ -706,7 +706,7 @@ function PaywallDialog({
     setShowQr(!mobile);
   }, [isOpen]);
 
-  const copyText = async (value: string, which: "phone" | "card") => {
+  const copyText = async (value: string, which: "card") => {
     if (!value) return;
     try {
       await navigator.clipboard.writeText(value.replace(/\s/g, ""));
@@ -992,13 +992,6 @@ function PaywallDialog({
                     <li>{t(lang, "req.stepLink2")}</li>
                     <li>{t(lang, "req.stepLink3")}</li>
                   </>
-                ) : pay.phone ? (
-                  <>
-                    <li>{t(lang, "req.stepPhone1")}</li>
-                    <li>{t(lang, "req.stepPhone2")}</li>
-                    <li>{t(lang, "req.stepPhone3")}</li>
-                    <li>{t(lang, "req.stepPhone4")}</li>
-                  </>
                 ) : (
                   <>
                     <li>{t(lang, "req.stepCard1")}</li>
@@ -1017,23 +1010,6 @@ function PaywallDialog({
                   <p>
                     <span className="text-[#F8F1E1]/60">{t(lang, "req.holder")}:</span> {pay.holder}
                   </p>
-                )}
-                {pay.phone && (
-                  <div className="flex items-center gap-2">
-                    <p>
-                      <span className="text-[#F8F1E1]/60">{t(lang, "req.phone")}:</span>{" "}
-                      <b className="font-mono tracking-wider">{pay.phone}</b>
-                    </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void copyText(pay.phone, "phone")}
-                      className="h-7 shrink-0 border-[#F8F1E1]/30 px-2 text-xs text-[#F8F1E1] hover:bg-white/10"
-                      aria-label={t(lang, "req.copyPhoneAria")}
-                    >
-                      {copied === "phone" ? t(lang, "req.copied") : t(lang, "req.copy")}
-                    </Button>
-                  </div>
                 )}
                 {pay.card && (
                   <div className="flex items-center gap-2">
@@ -1067,7 +1043,7 @@ function PaywallDialog({
               <li>3. {t(lang, "req.stepNone3")}</li>
             </ol>
           )}
-          {/* QR-код оплаты: со ссылки банка или с телефона СБП */}
+          {/* QR-код оплаты: со ссылки банка или с номера карты */}
           {qrPayload && (
             <div className="mt-3 rounded-xl border border-[#F8F1E1]/15 bg-[#043E21]/60 p-3">
               <div className="flex items-center justify-between gap-2">
@@ -1091,7 +1067,7 @@ function PaywallDialog({
                     <img src={qrData} alt={t(lang, "req.qrTitle")} className="h-40 w-40" />
                   </span>
                   <p className="text-center text-xs text-[#F8F1E1]/70" data-testid="pay-qr-caption">
-                    {pay?.link ? t(lang, "req.qrCapLink") : t(lang, "req.qrCapPhone")}
+                    {pay?.link ? t(lang, "req.qrCapLink") : t(lang, "req.qrCapCard")}
                   </p>
                 </div>
               )}
