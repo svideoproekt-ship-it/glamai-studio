@@ -638,10 +638,10 @@ const DICT: Record<string, Record<Lang, string>> = {
     fr: "Choisir {title} — {price} ₽",
   },
   "pw.manualNote": {
-    ru: "«Старт» и «Салон» можно оплатить и переводом — включение вручную, обычно 5–15 минут.",
-    en: "'Start' and 'Salon' can also be paid by bank transfer — manual activation, usually 5–15 minutes.",
-    de: "„Start“ und „Salon“ sind auch per Überweisung möglich — manuelle Aktivierung, meist 5–15 Minuten.",
-    fr: "« Start » et « Salon » sont aussi payables par virement — activation manuelle, généralement 5 à 15 minutes.",
+    ru: "«Старт» и «Салон» можно оплатить QR-кодом из приложения любого банка — включение вручную, обычно 5–15 минут.",
+    en: "'Start' and 'Salon' can also be paid with the QR code from any banking app — manual activation, usually 5–15 minutes.",
+    de: "„Start“ und „Salon“ sind auch per QR-Code aus jeder Banking-App möglich — manuelle Aktivierung, meist 5–15 Minuten.",
+    fr: "« Start » et « Salon » sont aussi payables par QR code depuis n'importe quelle application bancaire — activation manuelle, généralement 5 à 15 minutes.",
   },
   "pw.pcNote": {
     ru: "Открываем Telegram Web — текст заявки уже скопирован, вставьте его в чат (Ctrl+V).",
@@ -771,6 +771,12 @@ const DICT: Record<string, Record<Lang, string>> = {
     fr: "2. Envoyez la capture du reçu dans le chat du propriétaire.",
   },
   "req.qrTitle": { ru: "QR-код для оплаты", en: "QR code for payment", de: "QR-Code zur Zahlung", fr: "QR code de paiement" },
+  "req.qrAmtCap": {
+    ru: "Сохрани QR (скриншот) и открой его в приложении банка: сканер → «Из галереи». Реквизиты, сумма и назначение подставятся сами — останется подтвердить. С компьютером проще: наведи камеру прямо на экран.",
+    en: "Save this QR (screenshot) and open it in your banking app: scanner → 'From gallery'. The details, amount and purpose fill in automatically — just confirm. Even easier from a computer: point the camera at the screen.",
+    de: "Speichere diesen QR (Screenshot) und öffne ihn in deiner Banking-App: Scanner → „Aus Galerie“. Daten, Betrag und Zweck werden automatisch eingetragen — nur noch bestätigen. Am PC noch einfacher: Kamera direkt auf den Bildschirm richten.",
+    fr: "Enregistrez ce QR (capture) et ouvrez-le dans votre application bancaire : scanner → « Depuis la galerie ». Coordonnées, montant et motif se remplissent automatiquement — confirmez simplement. Encore plus simple depuis un ordinateur : visez l'écran.",
+  },
   "req.qrShow": { ru: "Показать QR-код", en: "Show QR code", de: "QR-Code zeigen", fr: "Afficher le QR code" },
   "req.qrHide": { ru: "Скрыть QR-код", en: "Hide QR code", de: "QR-Code verbergen", fr: "Masquer le QR code" },
   "req.qrCapLink": {
