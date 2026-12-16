@@ -244,7 +244,7 @@ export function LangPicker({ compact = false }: { compact?: boolean }) {
           onClick={() => setLang(l.id)}
           aria-pressed={lang === l.id}
           className={cn(
-            "rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide transition-all",
+            "rounded-full px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide transition-all",
             lang === l.id
               ? "bg-gradient-to-r from-[#D4A437] to-[#F6B93B] text-[#043E21]"
               : "text-[#F8F1E1]/65 hover:text-[#F8F1E1]"

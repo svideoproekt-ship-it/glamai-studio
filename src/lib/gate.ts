@@ -38,7 +38,7 @@ export async function gateTryon(req: NextRequest): Promise<GateResult> {
         {
           success: false,
           authRequired: true,
-          error: "Войдите через Telegram — первая генерация бесплатная.",
+          error: "Войдите через Telegram — 3 генерации бесплатно.",
         },
         401
       ),

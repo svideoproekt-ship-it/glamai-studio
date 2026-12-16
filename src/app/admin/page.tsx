@@ -9,7 +9,7 @@ import QRCode from "qrcode";
 import { KeyRound, Loader2, RefreshCw, Sparkles, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PLAN_PRICES, planLabel } from "@/lib/plan";
+import { PLAN_PRICES, planLabel, TRIAL_LIMIT } from "@/lib/plan";
 import { packById } from "@/lib/tariffs";
 import { saveImageFile } from "@/lib/download";
 import { payQrPayload, type PayInfo } from "@/lib/pay";
@@ -1219,7 +1219,7 @@ export default function AdminPage() {
                             </span>
                           </td>
                           <td className="px-3 py-3">
-                            {u.trialUsed} / {5 + (u.bonusGenerations ?? 0)}
+                            {u.trialUsed} / {TRIAL_LIMIT + (u.bonusGenerations ?? 0)}
                             {(u.bonusGenerations ?? 0) > 0 && (
                               <span
                                 className="ml-1 rounded-full bg-[#F6B93B]/25 px-1.5 py-0.5 text-[10px] font-semibold text-[#F8DFA8]"

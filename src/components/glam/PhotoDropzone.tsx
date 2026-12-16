@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { prepareImage } from "@/lib/client-image";
@@ -26,6 +26,16 @@ export function PhotoDropzone({ title, hint, value, onChange, onError }: PhotoDr
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState(false);
+  // v50: на сенсорных экранах «перетащите» не работает — телефон пишет
+  // «нажмите и выберите фото». Определяем по pointer: coarse после монтирования.
+  const [isTouch, setIsTouch] = useState(false);
+  useEffect(() => {
+    try {
+      setIsTouch(window.matchMedia?.("(pointer: coarse)").matches ?? false);
+    } catch {
+      setIsTouch(false);
+    }
+  }, []);
 
   const handleFiles = useCallback(
     async (files: FileList | null) => {
@@ -108,11 +118,16 @@ export function PhotoDropzone({ title, hint, value, onChange, onError }: PhotoDr
             )}
           </div>
           <span className="text-base font-semibold text-[#F8F1E1]">
-            {dragOver ? t(lang, "dz.dropOver") : t(lang, "dz.drop")}
+            {dragOver
+              ? t(lang, "dz.dropOver")
+              : isTouch
+                ? t(lang, "dz.tap")
+                : t(lang, "dz.drop")}
           </span>
           <span className="text-sm text-muted-foreground">
-            {t(lang, "dz.orPick")} · {hint}
+            {isTouch ? hint : `${t(lang, "dz.orPick")} · ${hint}`}
           </span>
+          <span className="text-[11px] text-[#F8F1E1]/55">{t(lang, "dz.privacy")}</span>
         </button>
       )}
 

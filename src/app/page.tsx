@@ -22,7 +22,7 @@ import {
 } from "@/lib/makeup";
 import AuthGate, { openTelegramChat, useAuth, useLang } from "@/components/glam/AuthGate";
 import { genCount, planTitle, t } from "@/lib/i18n";
-import { STARS_FIVE74 } from "@/lib/tariffs";
+import { STARS_MINI10 } from "@/lib/tariffs";
 import { LangPicker } from "@/components/glam/AuthGate";
 
 type Mode = "prompt" | "reference";
@@ -450,7 +450,7 @@ function Studio() {
             <p className="min-w-0 flex-1">
               {profile.remaining > 0
                 ? t(lang, "banner.free", { n: profile.remaining, t: profile.total }) +
-                  t(lang, "banner.hasLeft", { stars: STARS_FIVE74 })
+                  t(lang, "banner.hasLeft", { stars: STARS_MINI10 })
                 : t(lang, "banner.free", { n: profile.remaining, t: profile.total }) +
                   t(lang, "banner.expired")}
             </p>
@@ -489,6 +489,18 @@ function Studio() {
             )}
           </div>
         )}
+        {/* Приглашение, пока фото не загружено (v50): первый шаг всегда
+            перед глазами — на любой ширине экрана, включая узкую панель
+            Telegram Desktop. */}
+        {modelPhoto === null && (
+          <div
+            className="mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl border border-[#F6B93B]/45 bg-[#06301B]/70 px-4 py-3 text-sm text-[#F8F1E1]"
+            data-testid="start-hint"
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-[#F6B93B]" aria-hidden />
+            <p className="min-w-0 flex-1">{t(lang, "start.hint")}</p>
+          </div>
+        )}
         <div className="grid items-start gap-6 lg:grid-cols-[430px_1fr]">
           {/* Левая колонка — настройки */}
           <div>
@@ -496,13 +508,13 @@ function Studio() {
               <TabsList className="grid h-14 w-full grid-cols-2 rounded-full border border-[#F8F1E1]/20 bg-[#032B16]/85 p-1.5 shadow-sm">
                 <TabsTrigger
                   value="prompt"
-                  className="rounded-full text-base font-semibold transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#D4A437] data-[state=active]:to-[#F6B93B] data-[state=active]:text-[#043E21] data-[state=active]:shadow-md"
+                  className="rounded-full text-base font-normal transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#D4A437] data-[state=active]:to-[#F6B93B] data-[state=active]:text-[#043E21] data-[state=active]:shadow-md"
                 >
                   {t(lang, "tab.prompt")}
                 </TabsTrigger>
                 <TabsTrigger
                   value="reference"
-                  className="rounded-full text-base font-semibold transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#D4A437] data-[state=active]:to-[#F6B93B] data-[state=active]:text-[#043E21] data-[state=active]:shadow-md"
+                  className="rounded-full text-base font-normal transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#D4A437] data-[state=active]:to-[#F6B93B] data-[state=active]:text-[#043E21] data-[state=active]:shadow-md"
                 >
                   {t(lang, "tab.reference")}
                 </TabsTrigger>

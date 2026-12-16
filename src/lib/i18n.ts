@@ -249,6 +249,14 @@ const DICT: Record<string, Record<Lang, string>> = {
     fr: "Réserver chez {name}",
   },
 
+  // ---------- Приглашение на рабочем экране (v50) ----------
+  "start.hint": {
+    ru: "Шаг 1: загрузите фото — готовый макияж за 30 секунд. Фото не сохраняются на сервере.",
+    en: "Step 1: upload a photo — a finished look in 30 seconds. Photos are never stored on the server.",
+    de: "Schritt 1: Foto hochladen — fertiges Make-up in 30 Sekunden. Fotos werden nicht auf dem Server gespeichert.",
+    fr: "Étape 1 : téléchargez une photo — un look fini en 30 secondes. Photos jamais conservées sur le serveur.",
+  },
+
   // ---------- Вкладки и секции ----------
   "tab.prompt": {
     ru: "Промпт и палитра",
@@ -349,6 +357,18 @@ const DICT: Record<string, Record<Lang, string>> = {
   },
   "dz.drop": { ru: "Перетащите фото сюда", en: "Drop a photo here", de: "Foto hierher ziehen", fr: "Déposez une photo ici" },
   "dz.dropOver": { ru: "Отпускайте — загружаем!", en: "Drop it — uploading!", de: "Loslassen — wird geladen!", fr: "Lâchez — chargement !" },
+  "dz.tap": {
+    ru: "Нажмите — выберите фото из галереи",
+    en: "Tap to choose a photo from your gallery",
+    de: "Tippen und Foto aus der Galerie wählen",
+    fr: "Touchez pour choisir une photo",
+  },
+  "dz.privacy": {
+    ru: "Фото обрабатываются в момент запроса и не сохраняются на сервере",
+    en: "Photos are processed on the fly and never stored on the server",
+    de: "Fotos werden in Echtzeit verarbeitet und nie gespeichert",
+    fr: "Photos traitées à la demande, jamais conservées sur le serveur",
+  },
   "dz.orPick": {
     ru: "или нажмите, чтобы выбрать файл",
     en: "or click to choose a file",
@@ -538,6 +558,13 @@ const DICT: Record<string, Record<Lang, string>> = {
     en: "best value per look",
     de: "günstiger pro Look",
     fr: "meilleur prix par look",
+  },
+  "pw.pack.mini10.title": { ru: "Мини", en: "Mini", de: "Mini", fr: "Mini" },
+  "pw.pack.mini10.perk": {
+    ru: "10 генераций — по 16 ₽ за образ, без срока",
+    en: "10 looks — no expiry, right after your free ones",
+    de: "10 Looks — unbegrenzt gültig, direkt nach den kostenlosen",
+    fr: "10 looks — sans expiration, juste après vos essais gratuits",
   },
   "pw.pack.start46.title": { ru: "Старт", en: "Start", de: "Start", fr: "Start" },
   "pw.pack.start46.perk": {
@@ -984,6 +1011,12 @@ const DICT: Record<string, Record<Lang, string>> = {
     fr: "Enregistrer dans la galerie",
   },
   "res.newLook": { ru: "Новый образ", en: "New look", de: "Neuer Look", fr: "Nouveau look" },
+  "result.bridge": {
+    ru: "Осталось {n} из {t} бесплатных — попробуйте ещё один образ",
+    en: "{n} of {t} free looks left — try another look",
+    de: "Noch {n} von {t} kostenlosen Looks — probiere einen weiteren Look",
+    fr: "Encore {n} sur {t} looks gratuits — essayez un autre look",
+  },
   "res.linkPanel": {
     ru: "Ссылка на фото (действует 7 дней):",
     en: "Photo link (valid for 7 days):",
