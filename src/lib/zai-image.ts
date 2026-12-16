@@ -4,7 +4,7 @@ import { getAiProvider } from "@/lib/ai-provider";
 import { visionChatAny } from "@/lib/vision";
 import { ensureYandexConfig, yandexArt } from "@/lib/yandex-ai";
 import { ensureProxyConfig, proxyEditImage, openaiSize } from "@/lib/proxy-ai";
-import { padToRatio, cropBack, sizeRatio, type PadGeometry } from "@/lib/photo-geometry";
+import { padToRatio, cropBack, trimLetterbox, dataUrlRatio, sizeRatio, type PadGeometry } from "@/lib/photo-geometry";
 
 /**
  * Генерация образа с автоподбором способа (v1.4.3):
@@ -291,6 +291,15 @@ async function proxyMakeupImage(req: MakeupImageRequest): Promise<MakeupImageRes
     );
   }
 
+  // Пропорции ИСХОДНОГО фото — цель для среза чёрных полей после генерации
+  // (v1.14.0): если модель добила кадр чёрным, режем до пропорций исходника
+  let originalRatio = 0;
+  try {
+    originalRatio = await dataUrlRatio(req.modelPhoto);
+  } catch {
+    /* не критично — срез просто не сработает */
+  }
+
   // Дописка до пропорций РЕАЛЬНО отправляемого размера (openaiSize от req.size)
   let photoDataUrl = req.modelPhoto;
   let geom: PadGeometry | null = null;
@@ -327,6 +336,25 @@ async function proxyMakeupImage(req: MakeupImageRequest): Promise<MakeupImageRes
         e instanceof Error ? e.message : e
       );
     }
+  }
+
+  // v1.14.0: срез чёрных полей-«письма». Шлюз/модель в части случаев отдаёт
+  // кадр своей категории с исходником, добитым ЧЁРНЫМИ полями (шлюз отклонил
+  // size, сработал запасной путь chat/google) — cropBack эти поля не видит.
+  // trimLetterbox находит равномерно-чёрные края и срезает, только если это
+  // возвращает пропорции к пропорциям исходного фото. Сбой здесь не роняет
+  // генерацию.
+  try {
+    const t = await trimLetterbox(base64, originalRatio);
+    if (t.trimmed) {
+      console.log("[proxy-edit] срезаны чёрные поля:", t.detail);
+      base64 = t.base64;
+    }
+  } catch (e) {
+    console.warn(
+      "[proxy-edit] срез чёрных полей не удался — возвращаем как есть:",
+      e instanceof Error ? e.message : e
+    );
   }
   return { base64, pipeline: "edit" };
 }
