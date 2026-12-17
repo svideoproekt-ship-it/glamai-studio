@@ -279,8 +279,16 @@ export async function POST(req: NextRequest) {
         drop_pending_updates: false,
       });
       if (!set.ok) {
+        // v1.18.5: к описанию ошибки от Telegram добавляем подсказку —
+        // куда смотреть на Vercel. Самые частые причины:
+        const desc = set.description ?? "неизвестная ошибка";
+        const hint = /unauthorized|token/i.test(desc)
+          ? " Похоже, TELEGRAM_BOT_TOKEN на Vercel неверный или устарел — проверь переменную (токен из @BotFather, без кавычек) и сделай Redeploy."
+          : /https|url/i.test(desc)
+            ? ` Адрес, который мы предложили Telegram: ${hookUrl}. Если он не похож на https://glamai-studio.vercel.app/api/telegram/webhook — проверь на Vercel переменную APP_URL (должен быть https://glamai-studio.vercel.app, либо удали её — адрес возьмётся автоматически) и сделай Redeploy.`
+            : "";
         return NextResponse.json(
-          { ok: false, error: `Telegram не принял webhook: ${set.description ?? "неизвестная ошибка"}` },
+          { ok: false, error: `Telegram не принял webhook: ${desc}.${hint}` },
           { status: 502 }
         );
       }

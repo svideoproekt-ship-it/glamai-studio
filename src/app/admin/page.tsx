@@ -205,13 +205,17 @@ export default function AdminPage() {
 
   // v49: подключить приём платежей — setWebhook на /api/telegram/webhook.
   // Первый запуск может подсказать секрет для Vercel (кладём в буфер обмена).
+  // v1.18.5: ЛЮБАЯ ошибка подключения показывается и в блоке webhook (под
+  // кнопками) — раньше она рисовалась только в общем блоке внизу страницы,
+  // терялась, и панель выглядела как «нажал — ничего не изменилось».
   const setupWebhook = async () => {
     setBusy(true);
     setError(null);
     setNotice(null);
     setWebhookNote(null);
+    let res: Response | null = null;
     try {
-      const res = await fetch("/api/admin", {
+      res = await fetch("/api/admin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "webhook_setup" }),
@@ -231,7 +235,14 @@ export default function AdminPage() {
       setWebhookNote(`Webhook подключён: ${data.url ?? ""}`);
       await loadList();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Ошибка операции");
+      const msg = e instanceof Error ? e.message : "Ошибка операции";
+      setError(msg);
+      const authLost = (res && res.status === 401) || msg.includes("вход в админ");
+      setWebhookNote(
+        authLost
+          ? `Не удалось подключить: ${msg} Перегрузи страницу (F5), войди в админку заново и нажми кнопку ещё раз.`
+          : `Не удалось подключить: ${msg}`
+      );
     } finally {
       setBusy(false);
     }
