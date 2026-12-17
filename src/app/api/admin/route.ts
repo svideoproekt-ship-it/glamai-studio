@@ -260,6 +260,36 @@ export async function POST(req: NextRequest) {
             "Сначала добавь в Vercel переменную TELEGRAM_WEBHOOK_SECRET (значение ниже), сделай Redeploy и нажми кнопку ещё раз.",
         });
       }
+      // v1.18.7: проверяем секрет ДО запроса к Telegram. Если в значении есть
+      // символы вне A-Z a-z 0-9 _ -, Telegram отклонит setWebhook («illegal
+      // characters») — показываем, какие именно символы найдены, и кладём
+      // свежий чистый секрет в буфер обмена (page.tsx при needSecret уже
+      // умеет копировать suggest и показывать error в блоке webhook).
+      const badChars = Array.from(new Set(secret.match(/[^A-Za-z0-9_-]/g) ?? []));
+      if (badChars.length > 0) {
+        const shown = badChars
+          .slice(0, 10)
+          .map((c) => {
+            if (c === " ") return "пробел";
+            if (c === "\n" || c === "\r") return "перенос строки";
+            if (c === "\t") return "табуляция";
+            const code = c.charCodeAt(0);
+            if (code < 32 || code > 126) return `невидимый символ (код ${code})`;
+            return `«${c}»`;
+          })
+          .join(", ");
+        return NextResponse.json({
+          ok: false,
+          needSecret: true,
+          suggest: suggestWebhookSecret(),
+          error:
+            `В значении TELEGRAM_WEBHOOK_SECRET на Vercel прямо сейчас лежат недопустимые символы: ${shown}. ` +
+            "Telegram принимает только латиницу, цифры, _ и -. Я положил в буфер обмена свежий чистый секрет — " +
+            "вставь его в Vercel как значение TELEGRAM_WEBHOOK_SECRET (полностью замени старое), Save, " +
+            "затем ОБЯЗАТЕЛЬНО Redeploy (переменные применяются только к новой сборке — без Redeploy старое " +
+            "значение продолжает жить на сервере) и нажми кнопку ещё раз.",
+        });
+      }
       const origin =
         process.env.APP_URL?.trim() ||
         req.headers.get("origin") ||
