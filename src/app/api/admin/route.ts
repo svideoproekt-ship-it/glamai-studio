@@ -279,14 +279,23 @@ export async function POST(req: NextRequest) {
         drop_pending_updates: false,
       });
       if (!set.ok) {
-        // v1.18.5: к описанию ошибки от Telegram добавляем подсказку —
-        // куда смотреть на Vercel. Самые частые причины:
+        // v1.18.5/1.18.6: к описанию ошибки от Telegram добавляем подсказку —
+        // куда смотреть на Vercel. ВАЖНО: «secret token» в тексте ошибки —
+        // это TELEGRAM_WEBHOOK_SECRET (подпись апдейтов), а НЕ токен бота;
+        // в 1.18.5 из-за общего слова «token» подсказка указывала не туда.
+        // Частые причины: illegal characters → секрет с кавычками/символами;
+        // Unauthorized → TELEGRAM_BOT_TOKEN; https/url → APP_URL.
         const desc = set.description ?? "неизвестная ошибка";
-        const hint = /unauthorized|token/i.test(desc)
-          ? " Похоже, TELEGRAM_BOT_TOKEN на Vercel неверный или устарел — проверь переменную (токен из @BotFather, без кавычек) и сделай Redeploy."
-          : /https|url/i.test(desc)
-            ? ` Адрес, который мы предложили Telegram: ${hookUrl}. Если он не похож на https://glamai-studio.vercel.app/api/telegram/webhook — проверь на Vercel переменную APP_URL (должен быть https://glamai-studio.vercel.app, либо удали её — адрес возьмётся автоматически) и сделай Redeploy.`
-            : "";
+        let hint: string;
+        if (/secret token/i.test(desc)) {
+          hint = " Это про TELEGRAM_WEBHOOK_SECRET (подпись апдейтов), а НЕ про токен бота: в его значении на Vercel есть недопустимые символы. Telegram разрешает только латиницу, цифры, _ и -. Замени значение строкой вида glamwh_… (без кавычек, пробелов и знаков вроде !@#), сделай Redeploy и нажми кнопку ещё раз.";
+        } else if (/unauthorized/i.test(desc)) {
+          hint = " Похоже, TELEGRAM_BOT_TOKEN на Vercel неверный или устарел — проверь переменную (токен из @BotFather, без кавычек) и сделай Redeploy.";
+        } else if (/https|url/i.test(desc)) {
+          hint = ` Адрес, который мы предложили Telegram: ${hookUrl}. Если он не похож на https://glamai-studio.vercel.app/api/telegram/webhook — проверь на Vercel переменную APP_URL (должен быть https://glamai-studio.vercel.app, либо удали её — адрес возьмётся автоматически) и сделай Redeploy.`;
+        } else {
+          hint = "";
+        }
         return NextResponse.json(
           { ok: false, error: `Telegram не принял webhook: ${desc}.${hint}` },
           { status: 502 }

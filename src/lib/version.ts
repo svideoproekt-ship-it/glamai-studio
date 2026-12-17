@@ -111,4 +111,14 @@
 //    «Unauthorized» → проверь TELEGRAM_BOT_TOKEN; «https/url» → показан адрес,
 //    который мы предлагали Telegram, и как чинить APP_URL на Vercel;
 //  · v1.18.4 не тронут: «Проверить статус» по-прежнему всегда даёт вердикт.
-export const APP_VERSION = "1.18.5";
+// v1.18.6 = ПРИЧИНА НАЙДЕНА: СЕКРЕТ WEBHOOK С НЕДОПУСТИМЫМИ СИМВОЛАМИ
+//  (17.12.2026). setWebhook отвечал «Bad Request: secret token contains
+//  illegal characters» — это про TELEGRAM_WEBHOOK_SECRET (подпись апдейтов),
+//  а НЕ про токен бота; подсказка 1.18.5 из-за общего слова «token» указывала
+//  не туда. Telegram разрешает в секрете только A-Z a-z 0-9 _ и -, а в
+//  значении на Vercel были кавычки/символы. Правки:
+//  · webhook_setup: подсказки по префиксам — «secret token…» → инструкция
+//    заменить значение секрета (латиница/цифры/_/-, без кавычек), «Unauthorized»
+//    → TELEGRAM_BOT_TOKEN, «https/url» → APP_URL с показом предложенного адреса;
+//  · на сервере ничего больше не меняем: секрет живёт только в env Vercel.
+export const APP_VERSION = "1.18.6";
