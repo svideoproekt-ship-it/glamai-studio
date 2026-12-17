@@ -83,8 +83,21 @@ export interface TgSuccessfulPayment {
 export interface TgUpdate {
   update_id?: number;
   pre_checkout_query?: TgPreCheckoutQuery;
+  // v1.18.3: расширено для чек-инбокса — бот принимает ЛЮБЫЕ сообщения
+  // (текст/фото-чек) от владельца и клиентов, а не только successful_payment.
   message?: {
     chat?: { id: number };
+    message_id?: number;
+    from?: {
+      id?: number;
+      username?: string;
+      first_name?: string;
+      last_name?: string;
+      language_code?: string;
+    };
+    text?: string;
+    caption?: string;
+    photo?: Array<{ file_id: string; width: number; height: number }>;
     successful_payment?: TgSuccessfulPayment;
   };
 }

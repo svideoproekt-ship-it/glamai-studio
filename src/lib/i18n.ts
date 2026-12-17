@@ -600,10 +600,10 @@ const DICT: Record<string, Record<Lang, string>> = {
     fr: "C'est {me}.",
   },
   "pw.rubOwnerNote": {
-    ru: "«Рублями»: переведите сумму по реквизитам ниже и напишите владельцу в чат — пакет «{title}» зачислят вручную (обычно 5–15 минут).",
-    en: "'Rubles': transfer the amount using the details below and message the owner — the '{title}' pack will be credited manually (usually 5–15 minutes).",
-    de: "„Rubel“: überweise den Betrag mit den Daten unten und schreibe dem Besitzer — das Paket „{title}“ wird manuell gutgeschrieben (meist 5–15 Minuten).",
-    fr: "« Roubles » : effectuez le virement avec les coordonnées ci-dessous et écrivez au propriétaire — le pack « {title} » sera crédité manuellement (généralement 5 à 15 minutes).",
+    ru: "Переведите сумму по этому QR и напишите владельцу в чат — пакет «{title}» зачислят вручную (обычно 5–15 минут).",
+    en: "Pay via this QR and message the owner — the '{title}' pack will be credited manually (usually 5–15 minutes).",
+    de: "Überweise den Betrag per QR und schreibe dem Besitzer — das Paket „{title}“ wird manuell gutgeschrieben (meist 5–15 Minuten).",
+    fr: "Payez le montant via ce QR et écrivez au propriétaire — le pack « {title} » sera crédité manuellement (généralement 5 à 15 minutes).",
   },
   "pw.starsNote": {
     ru: "★ — Звёзды Telegram. Нет Звёзд или удобнее переводом — реквизиты ниже.",
@@ -1413,6 +1413,28 @@ const DICT: Record<string, Record<Lang, string>> = {
     en: "{name}, you have {n} looks left in your GlamAI studio — and the look you picked is waiting.\n\nOpen the bot via the 'Open studio' button and finish your try-on: fine-tune your makeup and save the final look.",
     de: "{name}, in deinem GlamAI-Studio sind noch {n} Looks übrig — und der Look, den du ausgesucht hattest, wartet.\n\nÖffne den Bot über „Studio öffnen“ und beende die Anprobe: stimme dein Make-up ab und speichere den fertigen Look.",
     fr: "{name}, il vous reste {n} looks dans votre studio GlamAI — et le look que vous aviez choisi vous attend.\n\nOuvrez le bot via « Ouvrir le studio » et terminez l'essayage : ajustez votre maquillage et enregistrez le look final.",
+  },
+  // ---------- v1.18.3: чек-инбокс в боте ----------
+  // Владельцу — один раз, при первом его сообщении боту (подключение уведомлений).
+  "srv.ownerLinked": {
+    ru: "Связь есть! Это твой чат уведомлений: теперь сюда автоматически приходят чеки и сообщения клиентов — с именем, @username и ID. Тариф включай в админке, раздел «Заявки». Писать сюда больше ничего не нужно — связь запомнена.",
+    en: "Linked! This is your notification chat: client receipts and messages will now arrive here automatically — with name, @username and ID. Activate plans in the admin panel, 'Requests' section. No need to write anything else here — the link is saved.",
+    de: "Verknüpft! Dies ist dein Benachrichtigungs-Chat: Belege und Nachrichten von Klienten kommen jetzt automatisch hier an — mit Name, @username und ID. Tarife aktivierst du im Admin-Bereich unter „Anfragen“. Hier ist keine weitere Nachricht nötig — die Verknüpfung ist gespeichert.",
+    fr: "Lien établi ! Ceci est votre chat de notifications : les reçus et messages des clients arriveront ici automatiquement — avec le nom, @username et l'ID. Activez les forfaits dans l'admin, section « Demandes ». Inutile d'écrire quoi que ce soit ici — le lien est enregistré.",
+  },
+  // Клиенту — подтверждение после каждого его сообщения/чека боту.
+  "srv.clientAck": {
+    ru: "Получил, спасибо! Чек передан владельцу — тариф зачислят вручную, обычно 5–15 минут. Если прошло больше часа, отправьте сообщение ещё раз.",
+    en: "Got it, thanks! Your receipt has been forwarded to the owner — the plan is credited manually, usually within 5–15 minutes. If more than an hour has passed, please send it again.",
+    de: "Erhalten, danke! Der Beleg wurde an den Besitzer weitergeleitet — der Tarif wird manuell gutgeschrieben, meist in 5–15 Minuten. Wenn mehr als eine Stunde vergangen ist, schicke ihn bitte erneut.",
+    fr: "Bien reçu, merci ! Votre reçu a été transmis au propriétaire — le forfait est activé manuellement, généralement en 5 à 15 minutes. Si plus d'une heure s'est écoulée, renvoyez-le.",
+  },
+  // Клиенту — ответ на команду (/start и прочие «/…»).
+  "srv.clientStart": {
+    ru: "Привет! Это бот студии GlamAI Studio. Открыть студию — кнопка «Открыть студию» в меню бота. А после оплаты рублями (по QR) просто пришлите сюда фото чека — владелец получит его автоматически и активирует тариф.",
+    en: "Hi! This is the GlamAI Studio bot. To open the studio, tap 'Open studio' in the bot menu. And after paying in rubles (via QR) just send a photo of your receipt here — the owner receives it automatically and activates your plan.",
+    de: "Hallo! Das ist der GlamAI-Studio-Bot. Öffne das Studio über die Schaltfläche „Studio öffnen“ im Bot-Menü. Und nach der Zahlung in Rubeln (per QR) schicke einfach ein Foto deines Belegs hierher — der Besitzer erhält es automatisch und aktiviert deinen Tarif.",
+    fr: "Bonjour ! Ceci est le bot GlamAI Studio. Ouvrez le studio via le bouton « Ouvrir le studio » du menu. Après un paiement en roubles (par QR), envoyez simplement la photo de votre reçu ici — le propriétaire le reçoit automatiquement et active votre forfait.",
   },
 };
 

@@ -34,7 +34,7 @@ import {
 import QRCode from "qrcode";
 import { APP_VERSION } from "@/lib/version";
 import { PLAN_PRICES } from "@/lib/plan";
-import { RETAIL_PACKS, type PackId } from "@/lib/tariffs";
+import { RETAIL_PACKS, type PackId, type RetailPack } from "@/lib/tariffs";
 import { payQrPayload, type PayInfo } from "@/lib/pay";
 import { cn } from "@/lib/utils";
 import {
@@ -635,6 +635,9 @@ const PLANS: Array<{
   },
 ];
 
+// v1.18.2: у КАЖДОГО способа оплаты свой QR — два тарифа и два пакета.
+type QrTarget = "start" | "salon" | PackId;
+
 function fmtRub(n: number): string {
   return n.toLocaleString("ru-RU");
 }
@@ -659,13 +662,12 @@ function PaywallDialog({
   // v49: покупка пакета Звёздами — какой счёт открываем, что показать в ответ
   const [paying, setPaying] = useState<PackId | null>(null);
   const [packNote, setPackNote] = useState<string | null>(null);
-  // v49.3: QR-код СВОЙ У КАЖДОГО ТАРИФА. planQrs — готовые картинки QR
-  // («start» 690 ₽ / «salon» 2490 ₽), openPlanQr — какой из них раскрыт.
-  const [planQrs, setPlanQrs] = useState<{ start: string | null; salon: string | null }>({
-    start: null,
-    salon: null,
-  });
-  const [openPlanQr, setOpenPlanQr] = useState<"start" | "salon" | null>(null);
+  // v49.3: QR-код СВОЙ У КАЖДОГО ТАРИФА. planQrs — готовые картинки QR:
+  // тарифы «start» 690 ₽ / «salon» 2490 ₽ и пакеты «mini10» 160 ₽ /
+  // «start46» 690 ₽ (v1.18.2 вернул пакетам кнопки «Рублями»),
+  // openPlanQr — какой из них раскрыт.
+  const [planQrs, setPlanQrs] = useState<Partial<Record<QrTarget, string | null>>>({});
+  const [openPlanQr, setOpenPlanQr] = useState<QrTarget | null>(null);
   const isOpen = payload !== null;
 
   // QR генерируем на клиенте по общероссийскому стандарту ST00012 («реквизиты
@@ -674,7 +676,7 @@ function PaywallDialog({
   // вручную не нужно.
   useEffect(() => {
     if (!isOpen || !pay || !pay.account) {
-      setPlanQrs({ start: null, salon: null });
+      setPlanQrs({});
       return;
     }
     let alive = true;
@@ -683,15 +685,26 @@ function PaywallDialog({
       margin: 2,
       color: { dark: "#043E21", light: "#FFFFFF" },
     };
-    Promise.all([
-      QRCode.toDataURL(payQrPayload(pay, PLAN_PRICES.start), opts),
-      QRCode.toDataURL(payQrPayload(pay, PLAN_PRICES.salon), opts),
-    ])
-      .then(([start, salon]) => {
-        if (alive) setPlanQrs({ start, salon });
+    // Два тарифа + два пакета — у каждого свой QR с зашитой суммой
+    const targets: Array<{ key: QrTarget; rub: number }> = [
+      { key: "start", rub: PLAN_PRICES.start },
+      { key: "salon", rub: PLAN_PRICES.salon },
+      ...RETAIL_PACKS.map((p) => ({ key: p.id as QrTarget, rub: p.rub })),
+    ];
+    Promise.all(
+      targets.map(async (target) => ({
+        key: target.key,
+        url: await QRCode.toDataURL(payQrPayload(pay, target.rub), opts),
+      }))
+    )
+      .then((list) => {
+        if (!alive) return;
+        const next: Partial<Record<QrTarget, string | null>> = {};
+        for (const item of list) next[item.key] = item.url;
+        setPlanQrs(next);
       })
       .catch(() => {
-        if (alive) setPlanQrs({ start: null, salon: null });
+        if (alive) setPlanQrs({});
       });
     return () => {
       alive = false;
@@ -713,6 +726,22 @@ function PaywallDialog({
       `GlamAI Studio — ${fmtRub(price)} ₽ ${term}${me ? `. Я: ${me}` : ""}. ` +
       `Сейчас переведу оплату по QR-коду и пришлю сюда скриншот чека.`
     );
+  };
+
+  // v1.18.2: готовый текст заявки на ПАКЕТ («Мини»/«Старт» рублями)
+  const packMessage = (p: RetailPack): string => {
+    const me = [
+      profile?.username ? `@${profile.username}` : null,
+      profile?.telegramId ? `ID ${profile.telegramId}` : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const msg = t(lang, "pw.packMsg", {
+      title: packTitle(lang, p.id),
+      price: fmtRub(p.rub),
+      n: genCount(lang, p.generations),
+    });
+    return me ? `${msg} ${t(lang, "pw.whoAmi", { me })}` : msg;
   };
 
 
@@ -770,28 +799,16 @@ function PaywallDialog({
     }
   };
 
-  // Открыть чат владельца с готовым текстом заявки — БЕЗ перехвата ссылок.
+  // Открыть чат владельца с готовым текстом — БЕЗ перехвата ссылок.
   // Внутри Telegram используем штатный WebApp.openTelegramLink: Telegram сам
   // откроет чат (на ПК тоже — больше не открывается Unigram и прочие клиенты,
   // перехватившие протокол t.me). В обычном браузере: телефон — t.me
   // (на телефоне обработчик — сам Telegram), ПК — Telegram Web с копированием
-  // текста заявки в буфер.
-  const handlePlanClick = (planKey: "start" | "salon"): void => {
-    // v49.3: при выборе тарифа раскрываем ЕГО QR с зашитой суммой и
-    // назначением — клиенту остаётся отсканировать и подтвердить в банке.
-    setOpenPlanQr(planKey);
-    // Заявка на подписку летит в /admin владельца: ID подставится сам.
-    // Fire-and-forget c keepalive — не мешаем открытию чата.
-    void fetch("/api/pay-request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan: planKey }),
-      keepalive: true,
-    }).catch(() => {});
-
+  // текста заявки в буфер. v1.18.2: общий и для тарифов, и для пакетов.
+  const openOwnerChat = (message: string): void => {
     if (!ownerTg) return;
     const owner = ownerTg.replace(/^@/, "");
-    const tme = `https://t.me/${owner}?text=${encodeURIComponent(planMessage(planKey))}`;
+    const tme = `https://t.me/${owner}?text=${encodeURIComponent(message)}`;
 
     const app = getTelegramWebApp();
     if (app?.openTelegramLink) {
@@ -818,9 +835,40 @@ function PaywallDialog({
       return;
     }
     // ПК в обычном браузере: t.me перехватывается сторонними клиентами (Unigram)
-    void navigator.clipboard?.writeText(planMessage(planKey)).catch(() => {});
+    void navigator.clipboard?.writeText(message).catch(() => {});
     setPcNote(t(lang, "pw.pcNote"));
     window.open(`https://web.telegram.org/k/#@${owner}`, "_blank", "noopener");
+  };
+
+  const handlePlanClick = (planKey: "start" | "salon"): void => {
+    // v49.3: при выборе тарифа раскрываем ЕГО QR с зашитой суммой и
+    // назначением — клиенту остаётся отсканировать и подтвердить в банке.
+    setOpenPlanQr(planKey);
+    // Заявка на подписку летит в /admin владельца: ID подставится сам.
+    // Fire-and-forget c keepalive — не мешаем открытию чата.
+    void fetch("/api/pay-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan: planKey }),
+      keepalive: true,
+    }).catch(() => {});
+
+    openOwnerChat(planMessage(planKey));
+  };
+
+  // v1.18.2: «Рублями» у ПАКЕТА («Мини»/«Старт») — раскрываем QR с суммой
+  // пакета, заявка летит в админку, клиенту открывается чат владельца с
+  // готовым текстом: он переводит по QR и присылает чек туда.
+  const handlePackRubClick = (p: RetailPack): void => {
+    setOpenPlanQr(p.id);
+    void fetch("/api/pay-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan: p.id }),
+      keepalive: true,
+    }).catch(() => {});
+
+    openOwnerChat(packMessage(p));
   };
 
   return (
@@ -889,34 +937,72 @@ function PaywallDialog({
             {RETAIL_PACKS.map((p) => (
               <div
                 key={p.id}
-                className={`flex items-center gap-3 rounded-xl border p-3 ${
+                className={`rounded-xl border p-3 ${
                   p.best
                     ? "border-[#F6B93B]/50 bg-[#06301B]/85"
                     : "border-[#F8F1E1]/15 bg-[#06301B]/60"
                 }`}
               >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-[#F8F1E1]">
-                    {packTitle(lang, p.id)}
-                    {p.best ? ` · ${t(lang, "pw.pack.best")}` : ""}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#F8F1E1]/75">
-                    {genCount(lang, p.generations)} · {t(lang, `pw.pack.${p.id}.perk`)}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-[#F8F1E1]">
+                      {packTitle(lang, p.id)}
+                      {p.best ? ` · ${t(lang, "pw.pack.best")}` : ""}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#F8F1E1]/75">
+                      {genCount(lang, p.generations)} · {t(lang, `pw.pack.${p.id}.perk`)}
+                    </p>
+                  </div>
+                  <Button
+                    className="glam-btn h-10 shrink-0 px-3 text-xs font-bold"
+                    disabled={paying !== null}
+                    onClick={() => void buyStars(p.id)}
+                    data-testid={`buy-${p.id}`}
+                  >
+                    <Sparkles className="mr-1 h-3.5 w-3.5" aria-hidden />
+                    {paying === p.id
+                      ? t(lang, "pw.opening")
+                      : lang === "ru"
+                        ? `${fmtRub(p.rub)} ₽ · ${p.stars} ★`
+                        : `${p.stars} ★`}
+                  </Button>
                 </div>
-                <Button
-                  className="glam-btn h-10 shrink-0 px-3 text-xs font-bold"
-                  disabled={paying !== null}
-                  onClick={() => void buyStars(p.id)}
-                  data-testid={`buy-${p.id}`}
-                >
-                  <Sparkles className="mr-1 h-3.5 w-3.5" aria-hidden />
-                  {paying === p.id
-                    ? t(lang, "pw.opening")
-                    : lang === "ru"
-                      ? `${fmtRub(p.rub)} ₽ · ${p.stars} ★`
-                      : `${p.stars} ★`}
-                </Button>
+                {/* v1.18.2: «Рублями» — QR с суммой пакета + чат владельцу.
+                    Единый платёжный шаблон: звёзды ИЛИ перевод по реквизитам. */}
+                {ownerTg ? (
+                  <button
+                    type="button"
+                    onClick={() => handlePackRubClick(p)}
+                    className="mt-1.5 h-8 w-full rounded-lg border border-[#F8F1E1]/20 text-[11px] font-medium text-[#F8F1E1]/80 transition-colors hover:bg-[#F8F1E1]/10"
+                    data-testid={`rub-${p.id}`}
+                  >
+                    {t(lang, "pw.payRubHint")}
+                  </button>
+                ) : null}
+                {openPlanQr === p.id && planQrs[p.id] && (
+                  <div
+                    className="mt-3 flex flex-col items-center gap-2 rounded-xl border border-[#F8F1E1]/15 bg-[#06301B]/80 p-3"
+                    data-testid={`pay-qr-${p.id}`}
+                  >
+                    <p className="text-xs font-semibold text-[#F8F1E1]">
+                      {t(lang, "req.qrTitle")} · {fmtRub(p.rub)} ₽
+                    </p>
+                    <span className="rounded-2xl bg-white p-2 shadow">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={planQrs[p.id] as string}
+                        alt={t(lang, "req.qrTitle")}
+                        className="h-52 w-52"
+                      />
+                    </span>
+                    <p className="text-center text-xs leading-relaxed text-[#F8F1E1]/70">
+                      {t(lang, "req.qrAmtCap")}
+                    </p>
+                    <p className="text-center text-xs leading-relaxed text-[#F8F1E1]/75">
+                      {t(lang, "pw.rubOwnerNote", { title: packTitle(lang, p.id) })}
+                    </p>
+                  </div>
+                )}
               </div>
             ))}
           </div>

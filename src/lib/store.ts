@@ -164,6 +164,17 @@ export function ensureSchema(): Promise<void> {
         )`;
       await sql`CREATE INDEX IF NOT EXISTS glam_payments_user_idx
         ON glam_payments (telegram_id, created_at)`;
+      // ---------- v1.18.3: чек-инбокс в боте ----------
+      // Простейшее key-value: хранит chat_id владельца, чтобы бот пересылал
+      // ему чеки и сообщения клиентов. Владелец «подключает» уведомления,
+      // один раз написав боту любое сообщение (username сверяется с
+      // переменной OWNER_TG_USERNAME).
+      await sql`
+        CREATE TABLE IF NOT EXISTS glam_bot_settings (
+          key        TEXT PRIMARY KEY,
+          value      TEXT NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
       // Переход на модель «1 бесплатно + 5 у клиентов студии»: тем, кто пришёл
       // от студии, но бонуса ещё не получал, доначисляем +4 — обещание «5
       // бесплатных примерок» продолжает работать и после обновления.
@@ -654,6 +665,40 @@ export async function setPayRequestStatus(
     WHERE id = ${id} AND status = 'pending'
     RETURNING id`;
   return rows.length > 0;
+}
+
+// ---------- v1.18.3: настройки бота (key-value) ----------
+
+/** Значение настройки бота (например, chat_id владельца) или null. */
+export async function getBotSetting(key: string): Promise<string | null> {
+  const sql = getSql();
+  await ensureSchema();
+  const rows = await sql`
+    SELECT value FROM glam_bot_settings WHERE key = ${key} LIMIT 1`;
+  return rows.length > 0 ? String(rows[0].value) : null;
+}
+
+/** Сохраняет настройку бота (UPSERT по ключу). */
+export async function setBotSetting(key: string, value: string): Promise<void> {
+  const sql = getSql();
+  await ensureSchema();
+  await sql`
+    INSERT INTO glam_bot_settings (key, value, updated_at)
+    VALUES (${key}, ${value}, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+}
+
+/** Последняя ЖДУЩАЯ заявка клиента — для подписи «чек от клиента» владельцу:
+ *  клиент жал кнопку в paywall (заявка летит в админку), потом шлёт чек боту —
+ *  владелец видит ОБОЕ в одном сообщении и связывает платёж с клиентом. */
+export async function latestPendingPlan(telegramId: number): Promise<string | null> {
+  const sql = getSql();
+  await ensureSchema();
+  const rows = await sql`
+    SELECT plan FROM glam_pay_requests
+    WHERE telegram_id = ${telegramId} AND status = 'pending'
+    ORDER BY created_at DESC LIMIT 1`;
+  return rows.length > 0 ? String(rows[0].plan) : null;
 }
 
 // ---------- v49: Автоплатежи (Telegram Stars) ----------

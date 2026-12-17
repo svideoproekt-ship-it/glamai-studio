@@ -18,9 +18,16 @@
 // с адресом этого роута.
 
 import { NextRequest, NextResponse } from "next/server";
-import { creditPaidGenerations, getUser, rowAllowance } from "@/lib/store";
+import {
+  creditPaidGenerations,
+  getBotSetting,
+  getUser,
+  latestPendingPlan,
+  rowAllowance,
+  setBotSetting,
+} from "@/lib/store";
 import { packById } from "@/lib/tariffs";
-import { thanksText, langFromCode, packTitle, t } from "@/lib/i18n";
+import { thanksText, langFromCode, packTitle, planTitle, t } from "@/lib/i18n";
 import {
   parsePackPayload,
   tgCall,
@@ -112,6 +119,92 @@ export async function POST(req: NextRequest) {
           }),
         });
       }
+      return NextResponse.json({ ok: true });
+    }
+
+    // ---------- v1.18.3: ЧЕК-ИНБОКС ----------
+    // Любое обычное сообщение боту (НЕ successful_payment): чек клиента после
+    // ручной оплаты, вопрос, команда. Раньше бот молча глотал всё — чеки
+    // клиентов пропадали, и владелец не узнавал об оплате. Теперь:
+    //  · сообщение владельца (username совпал с OWNER_TG_USERNAME) — бот
+    //    запоминает его chat_id в glam_bot_settings: с этого момента чеки
+    //    клиентов автоматически прилетают ему в личку;
+    //  · сообщение клиента — пересылается владельцу (имя, @username, ID и
+    //    заявка из paywall, если клиент жал кнопку), клиенту уходит
+    //    подтверждение «чек получен»;
+    //  · команды (/start и прочие) получают подсказку вместо пересылки.
+    // Обрабатываем только личные чаты (chat_id > 0) — группы не трогаем.
+    const msg = update.message;
+    if (msg?.chat?.id && msg.chat.id > 0 && msg.from) {
+      const chatId = msg.chat.id;
+      const fromUsername = (msg.from.username ?? "").toLowerCase();
+      const ownerName = (process.env.OWNER_TG_USERNAME?.trim() ?? "")
+        .replace(/^@/, "")
+        .toLowerCase();
+
+      // Ветка владельца: уведомления «подключаются» одним сообщением боту.
+      // Отвечаем только при ПЕРВОМ запоминании — дальше молчим, чтобы не
+      // спамить владельцу при каждом его сообщении.
+      if (ownerName && fromUsername === ownerName) {
+        const known = await getBotSetting("owner_chat_id");
+        if (known !== String(chatId)) {
+          await setBotSetting("owner_chat_id", String(chatId));
+          await tgCall("sendMessage", {
+            chat_id: chatId,
+            text: t("ru", "srv.ownerLinked"),
+          });
+        }
+        return NextResponse.json({ ok: true });
+      }
+
+      const user = await getUser(chatId).catch(() => null);
+      const lang = langFromCode(user?.languageCode);
+      const text = (msg.text ?? "").trim();
+
+      // Команды — подсказка, без пересылки и без «чек получен».
+      if (text.startsWith("/")) {
+        await tgCall("sendMessage", {
+          chat_id: chatId,
+          text: t(lang, "srv.clientStart"),
+        });
+        return NextResponse.json({ ok: true });
+      }
+
+      // Клиент: пересылаем владельцу (если он подключён) и подтверждаем клиенту.
+      const ownerChatRaw = await getBotSetting("owner_chat_id");
+      const ownerChat = ownerChatRaw ? Number(ownerChatRaw) : 0;
+      if (ownerChat > 0) {
+        const name =
+          [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") ||
+          user?.firstName ||
+          "клиент";
+        const who = msg.from.username ? `${name} (@${msg.from.username})` : name;
+        // Что клиент просил: последняя ждущая заявка (он жал кнопку в paywall) —
+        // владелец сразу видит, какой тариф зачислять.
+        const pendingPlan = await latestPendingPlan(chatId).catch(() => null);
+        const planLabel = pendingPlan
+          ? pendingPlan === "start" || pendingPlan === "salon"
+            ? planTitle("ru", pendingPlan)
+            : packTitle("ru", pendingPlan)
+          : null;
+        const header =
+          `Сообщение от клиента: ${who} · ID ${chatId}` +
+          (planLabel ? ` · заявка: ${planLabel}` : "");
+        await tgCall("sendMessage", { chat_id: ownerChat, text: header });
+        await tgCall("forwardMessage", {
+          chat_id: ownerChat,
+          from_chat_id: chatId,
+          message_id: msg.message_id ?? 0,
+        });
+      } else {
+        console.warn(
+          "[webhook] сообщение клиента, но владелец ещё не писал боту — переслать некуда"
+        );
+      }
+      await tgCall("sendMessage", {
+        chat_id: chatId,
+        text: t(lang, "srv.clientAck"),
+      });
       return NextResponse.json({ ok: true });
     }
   } catch (err) {
