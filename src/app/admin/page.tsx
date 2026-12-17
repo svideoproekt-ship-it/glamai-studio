@@ -106,6 +106,7 @@ interface WebhookInfo {
   pending_update_count?: number;
   last_error_message?: string;
   last_error_date?: number;
+  allowed_updates?: string[];
 }
 
 function fmtDate(iso: string | null): string {
@@ -236,7 +237,10 @@ export default function AdminPage() {
     }
   };
 
-  // v49: посмотреть текущий статус webhook (Telegram отвечает getWebhookInfo)
+  // v49: посмотреть текущий статус webhook (Telegram отвечает getWebhookInfo).
+  // v1.18.4: кнопка теперь ВСЕГДА говорит вердикт. Раньше при не подключённом
+  // webhook панель молчала — «секрет задан» путали с «webhook подключён»,
+  // и молчание бота (платежи, чеки) оставалось без объяснения.
   const checkWebhook = async () => {
     setBusy(true);
     setError(null);
@@ -248,8 +252,32 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error ?? "Не удалось получить статус");
-      setWebhookInfo(data.info ?? null);
-      setWebhookNote(null);
+      const info = (data.info ?? null) as WebhookInfo | null;
+      setWebhookInfo(info);
+      if (!info) {
+        setWebhookNote(
+          "Telegram не вернул статус. Проверь TELEGRAM_BOT_TOKEN на Vercel (личный токен из @BotFather, без кавычек) и сделай Redeploy."
+        );
+      } else if (!info.url) {
+        setWebhookNote(
+          "Webhook НЕ подключён: Telegram не знает адрес нашего бэкенда — платежи и сообщения боту НЕ доходят (молчат и оплаты, и чеки). Нажми «Подключить приём платежей» — увидишь «Webhook подключён: …»."
+        );
+      } else {
+        const allowed = Array.isArray(info.allowed_updates) ? info.allowed_updates : null;
+        const parts: string[] = [`Webhook подключён: ${info.url}`];
+        if (allowed && allowed.length > 0 && !allowed.includes("message")) {
+          parts.push(
+            `ВНИМАНИЕ: Telegram шлёт только [${allowed.join(", ")}] — обычные сообщения боту не доставляются. Нажми «Подключить приём платежей», чтобы обновить список.`
+          );
+        }
+        if (info.pending_update_count) {
+          parts.push(`В очереди: ${info.pending_update_count} — доставятся автоматически.`);
+        }
+        if (info.last_error_message) {
+          parts.push(`Последняя ошибка доставки: ${info.last_error_message}`);
+        }
+        setWebhookNote(parts.join(" · "));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ошибка операции");
     } finally {
