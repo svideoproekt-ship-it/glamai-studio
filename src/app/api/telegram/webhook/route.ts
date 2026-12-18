@@ -190,12 +190,27 @@ export async function POST(req: NextRequest) {
         const header =
           `Сообщение от клиента: ${who} · ID ${chatId}` +
           (planLabel ? ` · заявка: ${planLabel}` : "");
-        await tgCall("sendMessage", { chat_id: ownerChat, text: header });
-        await tgCall("forwardMessage", {
+        // v1.18.8: фиксируем успех пересылки. tgCall не бросает исключений —
+        // раньше при сбое Telegram-вызова клиент всё равно получал «чек передан
+        // владельцу», а владелец не видел ничего. Теперь: если НЕ прошла ни
+        // шапка, ни пересылка — честно сообщаем клиенту (srv.clientFail) и
+        // возвращаем 500: Telegram повторит доставку апдейта, пересылка
+        // выполнится снова.
+        const sentHeader = await tgCall("sendMessage", { chat_id: ownerChat, text: header });
+        const forwarded = await tgCall("forwardMessage", {
           chat_id: ownerChat,
           from_chat_id: chatId,
           message_id: msg.message_id ?? 0,
         });
+        if (!sentHeader.ok && !forwarded.ok) {
+          console.error(
+            "[webhook] пересылка владельцу не удалась:",
+            sentHeader.description ?? "",
+            forwarded.description ?? ""
+          );
+          await tgCall("sendMessage", { chat_id: chatId, text: t(lang, "srv.clientFail") });
+          return NextResponse.json({ ok: false }, { status: 500 });
+        }
       } else {
         console.warn(
           "[webhook] сообщение клиента, но владелец ещё не писал боту — переслать некуда"

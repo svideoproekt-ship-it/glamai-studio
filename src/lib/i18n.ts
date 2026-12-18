@@ -230,6 +230,22 @@ const DICT: Record<string, Record<Lang, string>> = {
     de: " — ohne Karte. Danach Pakete ab {stars} ★",
     fr: " — sans carte. Ensuite, packs dès {stars} ★",
   },
+  // v1.18.9: у пользователя с купленным балансом к бесплатному остатку
+  // добавляем отдельную пометку «плюс N купленных» — раньше купленные
+  // склеивались со словом «бесплатно» и выходило «Бесплатно: 10 из 3».
+  "banner.paidExtra": {
+    ru: " · плюс {n} купленных",
+    en: " · plus {n} paid",
+    de: " · plus {n} gekaufte",
+    fr: " · plus {n} payants",
+  },
+  // v1.18.9: бесплатные закончились, но купленный баланс есть.
+  "banner.paidOnly": {
+    ru: "Бесплатные образы закончились — осталось {n} купленных. Дальше — пакеты от {stars} ★",
+    en: "Free looks are used up — {n} paid looks left. Next — packs from {stars} ★",
+    de: "Kostenlose Looks sind aufgebraucht — {n} gekaufte übrig. Danach Pakete ab {stars} ★",
+    fr: "Looks gratuits épuisés — reste {n} looks payants. Ensuite, packs dès {stars} ★",
+  },
   "banner.expired": {
     ru: " — пробные образы закончились.",
     en: " — your free looks are used up.",
@@ -1428,6 +1444,14 @@ const DICT: Record<string, Record<Lang, string>> = {
     en: "Got it, thanks! Your receipt has been forwarded to the owner — the plan is credited manually, usually within 5–15 minutes. If more than an hour has passed, please send it again.",
     de: "Erhalten, danke! Der Beleg wurde an den Besitzer weitergeleitet — der Tarif wird manuell gutgeschrieben, meist in 5–15 Minuten. Wenn mehr als eine Stunde vergangen ist, schicke ihn bitte erneut.",
     fr: "Bien reçu, merci ! Votre reçu a été transmis au propriétaire — le forfait est activé manuellement, généralement en 5 à 15 minutes. Si plus d'une heure s'est écoulée, renvoyez-le.",
+  },
+  // Клиенту — если передать чек владельцу НЕ удалось (v1.18.8). Честно просим
+  // повторить: раньше клиент получал «чек передан» даже при сбое пересылки.
+  "srv.clientFail": {
+    ru: "Не получилось передать чек владельцу автоматически. Попробуй отправить его ещё раз через минуту — если снова не выйдет, напиши владельцу напрямую.",
+    en: "Couldn't forward your receipt to the owner automatically. Please send it again in a minute — if it still fails, message the owner directly.",
+    de: "Der Beleg konnte nicht automatisch an den Besitzer weitergeleitet werden. Bitte in einer Minute erneut senden — falls es wieder scheitert, schreibe dem Besitzer direkt.",
+    fr: "Impossible de transmettre le reçu au propriétaire automatiquement. Renvoie-le dans une minute — si cela échoue encore, écris directement au propriétaire.",
   },
   // Клиенту — ответ на команду (/start и прочие «/…»).
   "srv.clientStart": {

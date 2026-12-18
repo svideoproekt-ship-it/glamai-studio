@@ -448,11 +448,27 @@ function Studio() {
           >
             <Sparkles className="h-4 w-4 shrink-0 text-[#F6B93B]" aria-hidden />
             <p className="min-w-0 flex-1">
-              {profile.remaining > 0
-                ? t(lang, "banner.free", { n: profile.remaining, t: profile.total }) +
-                  t(lang, "banner.hasLeft", { stars: STARS_MINI10 })
-                : t(lang, "banner.free", { n: profile.remaining, t: profile.total }) +
-                  t(lang, "banner.expired")}
+              {(() => {
+                // v1.18.9: «бесплатно» — только пробный остаток. Раньше сюда
+                // подставлялся СМЕШАННЫЙ остаток (бесплатные + купленные), и у
+                // владельца с купленным балансом выходило «Бесплатно: 10 из 3».
+                const freeLeft = Math.max(0, profile.trialRemaining ?? profile.remaining);
+                const paidLeft = Math.max(0, profile.paidRemaining ?? 0);
+                if (freeLeft > 0) {
+                  return (
+                    t(lang, "banner.free", { n: freeLeft, t: profile.total }) +
+                    (paidLeft > 0 ? t(lang, "banner.paidExtra", { n: paidLeft }) : "") +
+                    t(lang, "banner.hasLeft", { stars: STARS_MINI10 })
+                  );
+                }
+                if (paidLeft > 0) {
+                  return t(lang, "banner.paidOnly", { n: paidLeft, stars: STARS_MINI10 });
+                }
+                return (
+                  t(lang, "banner.free", { n: profile.remaining, t: profile.total }) +
+                  t(lang, "banner.expired")
+                );
+              })()}
             </p>
             {profile.remaining === 0 && profile.studio?.bookingUrl && (
               <a

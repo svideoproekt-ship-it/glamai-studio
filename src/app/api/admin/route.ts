@@ -10,6 +10,7 @@ import { getPayInfo } from "@/lib/pay";
 import { packById } from "@/lib/tariffs";
 import {
   adminStats,
+  getBotSetting,
   grantBonus,
   grantPack,
   grantPlan,
@@ -47,15 +48,17 @@ export async function GET(req: NextRequest) {
     return unauthorized();
   }
   try {
-    const [users, stats, requests, studios, starts, payments, payStats] = await Promise.all([
-      listUsers(200),
-      adminStats(),
-      listPayRequests(20),
-      listStudios(100),
-      startStats(12),
-      listPayments(20),
-      paymentsStats(),
-    ]);
+    const [users, stats, requests, studios, starts, payments, payStats, ownerChatId] =
+      await Promise.all([
+        listUsers(200),
+        adminStats(),
+        listPayRequests(20),
+        listStudios(100),
+        startStats(12),
+        listPayments(20),
+        paymentsStats(),
+        getBotSetting("owner_chat_id"),
+      ]);
     // pay — публичные реквизиты оплаты (для QR), requests — заявки на подписку,
     // studios — студии-партнёры v41, starts — панель открытий v47,
     // payments/payStats — Stars-платежи v49.
@@ -72,6 +75,9 @@ export async function GET(req: NextRequest) {
       payments,
       payStats,
       webhookSecretSet: webhookSecret().length > 0,
+      // v1.18.8: видно в админке, подключены ли уведомления владельцу
+      // (chat_id, который бот запомнил после «Связь есть!»).
+      ownerChatId: ownerChatId ?? null,
       botUsername: process.env.TELEGRAM_BOT_USERNAME?.trim() ?? "",
     });
   } catch (err) {

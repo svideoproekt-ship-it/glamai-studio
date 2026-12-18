@@ -171,6 +171,8 @@ export default function AdminPage() {
   const [webhookSecretSet, setWebhookSecretSet] = useState(false);
   const [webhookInfo, setWebhookInfo] = useState<WebhookInfo | null>(null);
   const [webhookNote, setWebhookNote] = useState<string | null>(null);
+  // v1.18.8: подключены ли уведомления владельцу (chat_id из glam_bot_settings)
+  const [ownerChatId, setOwnerChatId] = useState<string | null>(null);
 
   const loadList = useCallback(async () => {
     setError(null);
@@ -191,6 +193,7 @@ export default function AdminPage() {
       setPayments(data.payments ?? []);
       setPayStats(data.payStats ?? null);
       setWebhookSecretSet(data.webhookSecretSet ?? false);
+      setOwnerChatId(data.ownerChatId ?? null);
       setBotUsername(data.botUsername ?? "");
       setAuthed(true);
     } catch (e) {
@@ -676,6 +679,21 @@ export default function AdminPage() {
                     <span className="text-[#9FD8A0]">секрет задан</span>
                   ) : (
                     <span className="text-[#F6B93B]">секрет НЕ задан</span>
+                  )}
+                </p>
+                {/* v1.18.8: состояние уведомлений владельцу — видно сразу */}
+                <p className="mt-1 text-sm">
+                  Уведомления владельцу:{" "}
+                  {ownerChatId ? (
+                    <span className="text-[#9FD8A0]">
+                      подключены (chat {ownerChatId}) — твои же сообщения бот молчит по дизайну,
+                      пересылаются только клиентские
+                    </span>
+                  ) : (
+                    <span className="text-[#F6B93B]">
+                      не подключены — напиши боту с личного аккаунта, чей username совпадает с
+                      OWNER_TG_USERNAME
+                    </span>
                   )}
                 </p>
                 {webhookNote && (
