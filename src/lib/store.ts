@@ -495,6 +495,48 @@ export async function adminStats(): Promise<{ total: number; paying: number; gen
   return { total: Number(u?.total ?? 0), paying: Number(u?.paying ?? 0), generations: Number(g?.total ?? 0) };
 }
 
+// ---------- Языки клиентов (v1.19.0) ----------
+//
+// language_code пишется при входе через Mini App (auth.ts — код языка
+// Telegram, например "ru", "de-DE"). Это прокси рынка: ru — Россия/СНГ,
+// de — Германия, en/fr — остальной мир. Для европейского захода сразу
+// видно, доезжают ли немцы и сколько из них уже покупали.
+
+export interface LanguageStat {
+  /** Нормализованный код: часть до дефиса ("de-DE" → "de"), пусто → "—". */
+  lang: string;
+  users: number;
+  /** Активная подписка ИЛИ купленные генерации. */
+  paying: number;
+}
+
+/** Разбивка клиентов по языкам для блока «Клиенты по языкам» в /admin.
+ *  НИКОГДА не бросает: аналитика не должна ломать админку. */
+export async function languageStats(): Promise<LanguageStat[]> {
+  try {
+    const sql = getSql();
+    await ensureSchema();
+    const rows = await sql`
+      SELECT COALESCE(NULLIF(SPLIT_PART(language_code, '-', 1), ''), '—') AS lang,
+             COUNT(*)::int AS users,
+             COUNT(*) FILTER (WHERE
+               (subscription_until IS NOT NULL AND subscription_until > now())
+               OR COALESCE(paid_generations, 0) > 0)::int AS paying
+      FROM glam_users
+      GROUP BY 1
+      ORDER BY users DESC, lang
+      LIMIT 15`;
+    return rows.map((r) => ({
+      lang: String(r.lang ?? "—"),
+      users: Number(r.users ?? 0),
+      paying: Number(r.paying ?? 0),
+    }));
+  } catch (err) {
+    console.warn("[store] languageStats пропущен:", err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+
 // ---------- Панель открытий (v47) ----------
 //
 // Воронка штурма: письмо/сообщение ушло → клиентка открыла бота по ссылке

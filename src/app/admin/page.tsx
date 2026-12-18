@@ -31,6 +31,13 @@ interface AdminUser {
   generationsTotal: number;
 }
 
+// v1.19.0: разбивка клиентов по языкам (≈ рынки) из /api/admin
+interface LanguageStat {
+  lang: string;
+  users: number;
+  paying: number;
+}
+
 interface StudioRow {
   slug: string;
   name: string;
@@ -173,6 +180,8 @@ export default function AdminPage() {
   const [webhookNote, setWebhookNote] = useState<string | null>(null);
   // v1.18.8: подключены ли уведомления владельцу (chat_id из glam_bot_settings)
   const [ownerChatId, setOwnerChatId] = useState<string | null>(null);
+  // v1.19.0: клиенты по языкам — видно, доезжают ли немцы
+  const [languages, setLanguages] = useState<LanguageStat[]>([]);
 
   const loadList = useCallback(async () => {
     setError(null);
@@ -194,6 +203,7 @@ export default function AdminPage() {
       setPayStats(data.payStats ?? null);
       setWebhookSecretSet(data.webhookSecretSet ?? false);
       setOwnerChatId(data.ownerChatId ?? null);
+      setLanguages(Array.isArray(data.languages) ? data.languages : []);
       setBotUsername(data.botUsername ?? "");
       setAuthed(true);
     } catch (e) {
@@ -543,6 +553,33 @@ export default function AdminPage() {
                   <p className="text-xs text-[#F8F1E1]/70">генераций всего</p>
                 </div>
               </div>
+            )}
+
+            {/* v1.19.0: языки клиентов = прокси рынка. Растёт de — немецкий
+                заход работает; рядом видно, сколько уже покупали. */}
+            {languages.length > 0 && (
+              <section className="green-card mb-5 rounded-3xl p-5" data-testid="languages-panel">
+                <h2 className="mb-1 font-serif text-lg font-bold">Клиенты по языкам (рынки)</h2>
+                <p className="mb-3 text-sm text-[#F8F1E1]/75">
+                  Язык Telegram клиента записывается при входе в приложение. Растёт строка de —
+                  немецкий заход работает; ru — Россия/СНГ. «Купивших» — активная подписка или
+                  купленные генерации.
+                </p>
+                <ul className="space-y-1 text-sm">
+                  {languages.map((l) => (
+                    <li
+                      key={l.lang}
+                      className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-white/5 px-3 py-1.5"
+                    >
+                      <span className="font-mono text-xs uppercase text-[#F6B93B]">{l.lang}</span>
+                      <span className="text-xs text-[#F8F1E1]/85">
+                        {l.users} чел.
+                        {l.paying > 0 ? ` · купивших ${l.paying}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
             {starts && (

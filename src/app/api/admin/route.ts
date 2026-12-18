@@ -15,6 +15,7 @@ import {
   grantPack,
   grantPlan,
   importStudios,
+  languageStats,
   listPayRequests,
   listPayments,
   listStudios,
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
     return unauthorized();
   }
   try {
-    const [users, stats, requests, studios, starts, payments, payStats, ownerChatId] =
+    const [users, stats, requests, studios, starts, payments, payStats, ownerChatId, languages] =
       await Promise.all([
         listUsers(200),
         adminStats(),
@@ -58,6 +59,8 @@ export async function GET(req: NextRequest) {
         listPayments(20),
         paymentsStats(),
         getBotSetting("owner_chat_id"),
+        // v1.19.0: разбивка клиентов по языкам (≈ рынки) для блока в админке
+        languageStats(),
       ]);
     // pay — публичные реквизиты оплаты (для QR), requests — заявки на подписку,
     // studios — студии-партнёры v41, starts — панель открытий v47,
@@ -78,6 +81,8 @@ export async function GET(req: NextRequest) {
       // v1.18.8: видно в админке, подключены ли уведомления владельцу
       // (chat_id, который бот запомнил после «Связь есть!»).
       ownerChatId: ownerChatId ?? null,
+      // v1.19.0: список { lang, users, paying } — «Клиенты по языкам»
+      languages,
       botUsername: process.env.TELEGRAM_BOT_USERNAME?.trim() ?? "",
     });
   } catch (err) {
