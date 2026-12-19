@@ -551,15 +551,38 @@ export function ResultPanel({
         </div>
         {/* Мост ко второй-третьей генерации (v50): пока есть бесплатные,
             показываем остаток прямо под результатом — иначе человек
-            останавливается после одного образа. */}
-        {result && profile && !profile.subscriptionActive && profile.remaining > 0 && (
-          <p
-            className="mt-1 text-center text-xs font-medium text-[#F8DFA8]"
-            data-testid="free-bridge"
-          >
-            {t(lang, "result.bridge", { n: profile.remaining, t: profile.total })}
-          </p>
-        )}
+            останавливается после одного образа.
+            v1.19.1: честный остаток, как в большом баннере. Раньше здесь
+            был смешанный profile.remaining, и у клиента с купленным
+            балансом выходило «Осталось 9 из 3 бесплатных». */}
+        {result &&
+          profile &&
+          !profile.subscriptionActive &&
+          (() => {
+            const trialLeft = Math.max(0, profile.trialRemaining ?? 0);
+            const paidLeft = Math.max(0, profile.paidRemaining ?? 0);
+            if (trialLeft > 0) {
+              return (
+                <p
+                  className="mt-1 text-center text-xs font-medium text-[#F8DFA8]"
+                  data-testid="free-bridge"
+                >
+                  {t(lang, "result.bridge", { n: trialLeft, t: profile.total })}
+                </p>
+              );
+            }
+            if (paidLeft > 0) {
+              return (
+                <p
+                  className="mt-1 text-center text-xs font-medium text-[#F8DFA8]"
+                  data-testid="paid-bridge"
+                >
+                  {t(lang, "result.bridgePaid", { n: paidLeft })}
+                </p>
+              );
+            }
+            return null;
+          })()}
         {linkUrl && (
           <div
             className="w-full max-w-md rounded-xl border border-[#F8F1E1]/15 bg-[#032B16]/80 p-3"

@@ -205,6 +205,14 @@ const DICT: Record<string, Record<Lang, string>> = {
     de: "Kostenlos: {n} von {t}",
     fr: "Gratuits : {n} sur {t}",
   },
+  // v1.19.1: пробные кончились, купленные есть — чип в шапке показывает
+  // только купленный баланс, без слова «бесплатно».
+  "app.paidChip": {
+    ru: "Купленные: {n}",
+    en: "Paid looks: {n}",
+    de: "Gekaufte: {n}",
+    fr: "Payants : {n}",
+  },
   "app.until": { ru: "до {d}", en: "until {d}", de: "bis {d}", fr: "jusqu'au {d}" },
   "app.logout": { ru: "Выйти", en: "Log out", de: "Abmelden", fr: "Déconnexion" },
 
@@ -1070,6 +1078,14 @@ const DICT: Record<string, Record<Lang, string>> = {
     en: "{n} of {t} free looks left — try another look",
     de: "Noch {n} von {t} kostenlosen Looks — probiere einen weiteren Look",
     fr: "Encore {n} sur {t} looks gratuits — essayez un autre look",
+  },
+  // v1.19.1: у клиента с купленным балансом мост под результатом показывает
+  // купленный остаток без слова «бесплатных».
+  "result.bridgePaid": {
+    ru: "Осталось {n} купленных — попробуйте ещё один образ",
+    en: "{n} paid looks left — try another look",
+    de: "Noch {n} gekaufte Looks — probiere einen weiteren Look",
+    fr: "Encore {n} looks payants — essayez un autre look",
   },
   "res.linkPanel": {
     ru: "Ссылка на фото (действует 7 дней):",

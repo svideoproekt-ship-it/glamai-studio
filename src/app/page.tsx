@@ -367,9 +367,24 @@ function Studio() {
                 className="shrink-0 whitespace-nowrap rounded-full border border-[#F6B93B]/45 bg-[#D4A437]/15 px-3 py-1 text-[11px] font-semibold text-[#F8F1E1]"
                 data-testid="quota-chip"
               >
-                {profile.subscriptionActive
-                  ? `${planTitle(lang, profile.plan)} · ${t(lang, "app.until", { d: fmtUntil(profile.subscriptionUntil, lang) })}`
-                  : t(lang, "app.trialChip", { n: profile.remaining, t: profile.total })}
+                {(() => {
+                  if (profile.subscriptionActive) {
+                    return `${planTitle(lang, profile.plan)} · ${t(lang, "app.until", { d: fmtUntil(profile.subscriptionUntil, lang) })}`;
+                  }
+                  // v1.19.1: чип в шапке — как и большой баннер — показывает
+                  // ТОЛЬКО пробный остаток. Раньше здесь был смешанный
+                  // profile.remaining, и у любого клиента с купленным балансом
+                  // после окончания пробных выходило «Kostenlos: 9 von 3».
+                  const trialLeft = Math.max(0, profile.trialRemaining ?? 0);
+                  const paidLeft = Math.max(0, profile.paidRemaining ?? 0);
+                  if (trialLeft > 0) {
+                    return t(lang, "app.trialChip", { n: trialLeft, t: profile.total });
+                  }
+                  if (paidLeft > 0) {
+                    return t(lang, "app.paidChip", { n: paidLeft });
+                  }
+                  return t(lang, "app.trialChip", { n: 0, t: profile.total });
+                })()}
               </span>
             )}
             <button
