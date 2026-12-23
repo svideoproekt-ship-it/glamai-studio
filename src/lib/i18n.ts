@@ -315,6 +315,13 @@ const DICT: Record<string, Record<Lang, string>> = {
     de: "Wing- und Brauenformen, Lidtechniken — jeder Bereich hat seine eigene Palette.",
     fr: "Formes d'eyeliners et de sourcils, techniques de paupières — chaque zone a sa palette.",
   },
+  "sec.hair": { ru: "Причёска", en: "Hairstyle", de: "Frisur", fr: "Coiffure" },
+  "sec.hairHint": {
+    ru: "Свадебная или вечерняя укладка: ИИ уложит волосы, сохранив лицо и цвет волос. Не нужна — оставьте «Не менять».",
+    en: "A bridal or evening updo: the AI restyles the hair while keeping the face and hair color. Not needed — leave “Keep current”.",
+    de: "Braut- oder Abendfrisur: Die KI styliert die Haare um und behält Gesicht und Haarfarbe. Nicht nötig — „Nicht ändern“ lassen.",
+    fr: "Coiffure de mariée ou de soirée : l'IA recoiffe les cheveux en gardant le visage et la couleur. Pas besoin — laissez « Ne pas changer ».",
+  },
   "sec.prompt": { ru: "Промпт", en: "Prompt", de: "Prompt", fr: "Prompt" },
   "prompt.placeholder": {
     ru: "Например: лёгкие смоки-айз в бронзовых тонах, акцент на глаза, нюдовые губы, сияющая кожа…",
@@ -1322,6 +1329,16 @@ const DICT: Record<string, Record<Lang, string>> = {
   "style.3": { ru: "Вечерний", en: "Evening", de: "Abend", fr: "De soirée" },
   "style.4": { ru: "Подиумный", en: "Runway", de: "Runway", fr: "Défilé" },
   "style.5": { ru: "Возрастной", en: "Age-friendly", de: "Altersgerecht", fr: "Anti-âge" },
+  "style.6": { ru: "Свадебный", en: "Bridal", de: "Hochzeit", fr: "Mariage" },
+
+  // ---------- Причёски (v1.20.0) ----------
+  "hair.keep": { ru: "Не менять", en: "Keep current", de: "Nicht ändern", fr: "Ne pas changer" },
+  "hair.chignon": { ru: "Классический пучок", en: "Classic low bun", de: "Klassischer Dutt", fr: "Chignon classique" },
+  "hair.highbun": { ru: "Высокий пучок", en: "High sleek bun", de: "Hoher Dutt", fr: "Chignon haut" },
+  "hair.hollywood": { ru: "Голливудские локоны", en: "Hollywood waves", de: "Hollywood-Wellen", fr: "Vagues Hollywood" },
+  "hair.halfup": { ru: "Полураспущенные", en: "Half-up waves", de: "Halb offen", fr: "Demi-attaché" },
+  "hair.braid": { ru: "Греческая коса", en: "Braided crown", de: "Geflochtener Kranz", fr: "Couronne tressée" },
+  "hair.curlydown": { ru: "Распущенные локоны", en: "Loose curls", de: "Offene Locken", fr: "Boucles lâchées" },
 
   // ---------- Продукты ----------
   "prod.lips.label": { ru: "Помада", en: "Lipstick", de: "Lippenstift", fr: "Rouge à lèvres" },
@@ -1529,9 +1546,14 @@ export function planTitle(lang: Lang, plan: string): string {
 
 // ---------- Конструктор: хелперы над данными makeup.ts ----------
 
-/** Название стиля (id 1–5). */
+/** Название стиля (id 1–6). */
 export function styleLabel(lang: Lang, id: number): string {
   return t(lang, `style.${id}`);
+}
+
+/** Название причёски (id из HAIRSTYLES, v1.20.0). */
+export function hairLabel(lang: Lang, id: string): string {
+  return t(lang, `hair.${id}`);
 }
 
 /** Название и описание продукта («Помада», «цвет и финиш губ»). */

@@ -51,9 +51,54 @@ export interface BrushDef {
 }
 
 export interface StyleDef {
-  id: 1 | 2 | 3 | 4 | 5;
+  id: 1 | 2 | 3 | 4 | 5 | 6;
   label: string;
   en: string;
+}
+
+/** Причёска (v1.20.0): пресет для блока «Причёска». Тексты en — рабочие
+ *  формулировки промпта, проверенные живыми генерациями (короткий боб,
+ *  длинные прямые, кудри): пучок/коса-корона/полураспущенные/волны собираются
+ *  ОДНОЙ правкой фото вместе с макияжем, поза и лицо сохраняются.
+ *  Названия для интерфейса — в i18n (ключ hair.<id>). */
+export interface HairstyleDef {
+  id: string;
+  en: string; // текст промпта (всегда английский)
+}
+
+/** id «keep» = причёску не менять (тогда промпт ведёт себя как раньше). */
+export const HAIRSTYLES: HairstyleDef[] = [
+  { id: "keep", en: "" },
+  {
+    id: "chignon",
+    en: "restyle the hair into an elegant classic low chignon updo at the nape of the neck, smooth polished finish, a few soft face-framing strands left out, professional bridal hairstyling",
+  },
+  {
+    id: "highbun",
+    en: "restyle the hair into a high sleek top bun, smooth polished surface, elegant ballerina-style updo, professional bridal hairstyling",
+  },
+  {
+    id: "hollywood",
+    en: "restyle the hair into Hollywood waves, deep side part, glossy defined waves swept to one side behind one ear, professional event hairstyling",
+  },
+  {
+    id: "halfup",
+    en: "restyle the hair into a soft half-up hairstyle, the top section gathered at the back with gentle volume, long loose waves flowing down, professional event hairstyling",
+  },
+  {
+    id: "braid",
+    en: "restyle the hair into a romantic Grecian braided crown updo, a braid running across the top of the head like a headband joining a soft low bun, professional bridal hairstyling",
+  },
+  {
+    id: "curlydown",
+    en: "keep the hair down but restyle it into defined glossy romantic curls with volume, curls framing the face, professional event hairstyling",
+  },
+];
+
+/** Активная причёска (не «keep») или null — по значению из запроса. */
+export function activeHairstyle(id: unknown): HairstyleDef | null {
+  if (typeof id !== "string") return null;
+  return HAIRSTYLES.find((h) => h.id === id && h.id !== "keep") ?? null;
 }
 
 export const FINISHES: Record<FinishId, FinishOption> = {
@@ -233,6 +278,11 @@ export const STYLES: StyleDef[] = [
     label: "Возрастной",
     en: "age-graceful makeup for mature skin: soft hydrating satin finish, gentle warm shades, featherlight application around fine lines, nothing heavy and nothing drying",
   },
+  {
+    id: 6,
+    label: "Свадебный",
+    en: "bridal application: soft, fresh and romantic, light-handed; photogenic in daylight and flash; nothing heavy, no glitter overload, natural elegant look; highlighter sits on the tops of the cheekbones only, never above the eyes or on the brow bone, eyelids stay sheer",
+  },
 ];
 
 // ============================================================
@@ -307,11 +357,13 @@ export const EYE_TOOLS: string[] = ["flat", "fluffy", "pencil", "spoolie"];
 
 /** Что выбрал мастер в конструкторе — летит в /api/tryon и в сборку промпта */
 export interface SelectionInput {
-  style: number; // id из STYLES (1–5)
+  style: number; // id из STYLES (1–6)
   face: Partial<Record<FaceProductId, ProductState>>;
   eyes: Partial<Record<EyeAreaId, EyeAreaState>>;
   faceTools: string[];
   eyeTools: string[];
+  /** v1.20.0: id из HAIRSTYLES или "keep" — причёску не менять. */
+  hairstyle: string;
 }
 
 /** Дефолты блока «Лицо»: всё выключено, цвет — первый оттенок палитры */
@@ -341,7 +393,7 @@ export function defaultEyes(): Record<EyeAreaId, EyeAreaState> {
 
 const clampStyle = (v: unknown): number => {
   const n = typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 2;
-  return (n >= 1 && n <= 5 ? n : 2) as 1 | 2 | 3 | 4 | 5;
+  return (n >= 1 && n <= 6 ? n : 2) as 1 | 2 | 3 | 4 | 5 | 6;
 };
 
 const cleanTools = (list: unknown, allowed: string[]): string[] =>
@@ -359,6 +411,8 @@ export function normalizeSelection(
     eyes?: Record<string, EyeAreaState>;
     faceTools?: unknown;
     eyeTools?: unknown;
+    /** v1.20.0: id из HAIRSTYLES ("keep" = не менять); неизвестные id отбрасываем. */
+    hairstyle?: unknown;
     legacy?: { products?: Record<string, ProductState>; brushes?: unknown; overall?: unknown };
   }
 ): SelectionInput {
@@ -424,7 +478,14 @@ export function normalizeSelection(
     ? cleanTools(raw.eyeTools, EYE_TOOLS)
     : legacyBrushes.filter((b) => EYE_TOOLS.includes(b));
 
-  return { style: clampStyle(raw.style ?? legacy?.overall), face, eyes, faceTools, eyeTools };
+  return {
+    style: clampStyle(raw.style ?? legacy?.overall),
+    face,
+    eyes,
+    faceTools,
+    eyeTools,
+    hairstyle: activeHairstyle(raw.hairstyle)?.id ?? "keep",
+  };
 }
 
 export interface PromptBuildInput {
@@ -435,6 +496,7 @@ export interface PromptBuildInput {
 export function hasSelection(sel: SelectionInput, userPrompt: string): boolean {
   return (
     Boolean(userPrompt.trim()) ||
+    sel.hairstyle !== "keep" ||
     Object.values(sel.face).some((p) => p?.enabled) ||
     Object.values(sel.eyes).some((e) => e?.enabled)
   );
@@ -657,13 +719,23 @@ function collectLookItems(sel: SelectionInput): string[] {
 
 export function buildPrompt(input: PromptBuildInput): string {
   const sel = input.selection;
+  const hair = activeHairstyle(sel.hairstyle);
   const parts: string[] = [];
 
   // Идентичность — в начало: модели держат начало и конец промпта лучше всего.
   // Всё сжато: длинный промпт (>600 токенов) теряет середину — цвета и симметрию.
-  parts.push(
-    "Photo edit: change ONLY the makeup. Keep the person 100% identical — same face shape and features, same skin tone with natural texture, same eyes (same state, gaze and shape; the eyes are never painted over), same lashes unless lashes are listed below, brows keep their shape unless a brow style is listed below, same hair, clothes, background and pose."
-  );
+  // v1.20.0: с причёской снимаем запрет «same hair» и ставим ТРИ страховки,
+  // найденные живыми тестами: 1) глаза не закрывать, 2) очки/украшения не снимать,
+  // 3) голову не поворачивать (модель любит показать пучок в профиль).
+  if (hair) {
+    parts.push(
+      "Photo edit: change the makeup AND the hairstyle. Keep the person 100% identical — same face shape and features, same skin tone with natural texture, same eyes (same state, gaze and shape; the eyes are never painted over; eyes stay open exactly as in the photo), same lashes unless lashes are listed below, brows keep their shape unless a brow style is listed below, hair COLOR stays exactly as in the photo, any glasses and jewellery stay exactly as in the photo, same clothes, background and pose; keep the head angle unchanged, do not turn or rotate the head."
+    );
+  } else {
+    parts.push(
+      "Photo edit: change ONLY the makeup. Keep the person 100% identical — same face shape and features, same skin tone with natural texture, same eyes (same state, gaze and shape; the eyes are never painted over), same lashes unless lashes are listed below, brows keep their shape unless a brow style is listed below, same hair, clothes, background and pose."
+    );
+  }
 
   const enabledCount =
     Object.values(sel.face).filter((p) => p?.enabled).length +
@@ -693,6 +765,14 @@ export function buildPrompt(input: PromptBuildInput): string {
     if (wish) {
       parts.push(`Note: "${wish}" — styling only, the listed shades stay exactly as specified.`);
     }
+  } else if (hair) {
+    // Причёска без макияжа — легитимный запрос: лицо остаётся как в фото
+    parts.push(
+      "Do not apply any makeup — the face stays bare and natural exactly as in the photo."
+    );
+    if (wish) {
+      parts.push(`Note: "${wish}" — styling only.`);
+    }
   } else {
     parts.push(`Apply the makeup described in the note: "${wish}".`);
   }
@@ -706,8 +786,16 @@ export function buildPrompt(input: PromptBuildInput): string {
     parts.push(`Blending: ${techniques.join("; ")}.`);
   }
 
+  // Причёска (v1.20.0) — после макияжа, с честной оговоркой про длину волос:
+  // короткий боб нельзя превратить в пояс локонов до талии без фальши
+  if (hair) {
+    parts.push(
+      `Hairstyle: ${hair.en}; the style must look natural on this head shape and hair length — build it realistically without inventing impossible length.`
+    );
+  }
+
   parts.push(
-    "Output: a realistic photo of the same person wearing this makeup — no retouching beyond the makeup itself: no skin smoothing or beautification filters, no reshaping of face or body, no added text, logos or watermarks."
+    "Output: a realistic photo of the same person wearing this look — no retouching beyond the makeup and hairstyle: no skin smoothing or beautification filters, no reshaping of face or body, no added text, logos or watermarks."
   );
 
   return parts.join(" ");
@@ -716,6 +804,8 @@ export function buildPrompt(input: PromptBuildInput): string {
 // Краткая сводка «что просили» — вход для QA-аудита в API
 export function buildRequestedSummary(input: PromptBuildInput): string {
   const items = collectLookItems(input.selection);
+  const hair = activeHairstyle(input.selection.hairstyle);
+  if (hair) items.push(`hairstyle: ${hair.en}`);
   if (items.length) return items.join("; ");
   const wish = input.userPrompt.trim();
   return wish ? `the makeup described in the note: "${wish}"` : "a clean natural look";
@@ -723,19 +813,31 @@ export function buildRequestedSummary(input: PromptBuildInput): string {
 
 // QA-аудит результата: сравниваем «что просили» и «что получилось».
 // Возвращаем строгий вердикт — он же становится обратной связью для ретрая.
-export function buildAuditPrompt(requested: string): string {
-  return [
+// v1.20.0: hairRequested=true добавляет проверку причёски (есть ли запрошенный
+// стиль и не сменился ли цвет волос) — иначе аудитор причёску не видит.
+export function buildAuditPrompt(requested: string, hairRequested = false): string {
+  const lines = [
     "You are a strict QA inspector for a virtual-makeup app. Image 1 = the ORIGINAL photo. Image 2 = the RESULT after AI applied makeup.",
     `The result was SUPPOSED to contain exactly this makeup and nothing else: ${requested}`,
     "Compare and answer strictly in this format:",
     "SHADES: for each requested item, 'requested X -> saw Y; ok/close/off'",
     "EXTRA: makeup items visible in the result that were not requested, or 'none'",
     "EYES: 'same' if the eyes kept their original state (open/closed, gaze, iris color) — else describe what changed",
+  ];
+  if (hairRequested) {
+    lines.push(
+      "HAIR: 'ok' if the requested hairstyle is present in the result AND the hair color is unchanged — else describe what is wrong (style missing, different style, hair color changed)"
+    );
+  }
+  lines.push(
     "SYMMETRY: 'ok' if both eyes have identical eyeshadow/eyeliner (same color and shape) and both cheeks match, else describe the asymmetry",
     "FACE: 'yes' if it is clearly the same person with unchanged face geometry, else 'no'",
     "WEIRD: 'no' if the skin and photo look natural, else describe the artifact (smoothing, repainted skin, distortions)",
-    "ISSUES: a single line listing only the REAL problems worth fixing (shade mismatches marked 'off', missing items, real extras, eye/face changes, asymmetry between the two eyes, heavy artifacts). If everything is acceptable, write 'none'.",
-  ].join("\n");
+    hairRequested
+      ? "ISSUES: a single line listing only the REAL problems worth fixing (shade mismatches marked 'off', missing items, real extras, eye/face changes, asymmetry between the two eyes, hairstyle missing or wrong, hair color changed, heavy artifacts). If everything is acceptable, write 'none'."
+      : "ISSUES: a single line listing only the REAL problems worth fixing (shade mismatches marked 'off', missing items, real extras, eye/face changes, asymmetry between the two eyes, heavy artifacts). If everything is acceptable, write 'none'.",
+  );
+  return lines.join("\n");
 }
 
 // Корректирующий ретрай: исходный промпт + конкретные замечания аудитора (коротко)

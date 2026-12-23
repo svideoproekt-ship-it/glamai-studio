@@ -11,6 +11,7 @@ import { PhotoDropzone, type PhotoValue } from "@/components/glam/PhotoDropzone"
 import { StylePanel } from "@/components/glam/StylePanel";
 import { FacePanel } from "@/components/glam/FacePanel";
 import { EyePanel } from "@/components/glam/EyePanel";
+import { HairPanel } from "@/components/glam/HairPanel";
 import { ResultPanel } from "@/components/glam/ResultPanel";
 import {
   defaultEyes,
@@ -104,12 +105,13 @@ function Studio() {
   const [mode, setMode] = useState<Mode>("prompt");
   const [modelPhoto, setModelPhoto] = useState<PhotoValue | null>(null);
   const [refPhoto, setRefPhoto] = useState<PhotoValue | null>(null);
-  // Конструктор v36: три блока — «Стиль, образ» → «Лицо» → «Глаза»
+  // Конструктор v36: блоки — «Стиль, образ» → «Лицо» → «Глаза» (+ «Причёска» v1.20.0)
   const [style, setStyle] = useState(2);
   const [face, setFace] = useState<Record<FaceProductId, ProductState>>(defaultFace);
   const [eyes, setEyes] = useState<Record<EyeAreaId, EyeAreaState>>(defaultEyes);
   const [faceTools, setFaceTools] = useState<string[]>(["sponge"]);
   const [eyeTools, setEyeTools] = useState<string[]>(["fluffy"]);
+  const [hair, setHair] = useState("keep");
   const [promptText, setPromptText] = useState("");
   const [refComment, setRefComment] = useState("");
   const [fastMode, setFastMode] = useState(false);
@@ -182,7 +184,8 @@ function Studio() {
     if (mode === "prompt") {
       const anyEnabled =
         Object.values(face).some((p) => p.enabled) ||
-        Object.values(eyes).some((e) => e.enabled);
+        Object.values(eyes).some((e) => e.enabled) ||
+        hair !== "keep";
       if (!anyEnabled && !promptText.trim()) {
         showError(t(lang, "err.noSelection"));
         return;
@@ -209,6 +212,7 @@ function Studio() {
           eyes,
           faceTools,
           eyeTools,
+          hairstyle: hair,
           fastMode,
           userPrompt: mode === "prompt" ? promptText : refComment,
         }),
@@ -273,6 +277,7 @@ function Studio() {
     eyes,
     faceTools,
     eyeTools,
+    hair,
     promptText,
     refComment,
     showError,
@@ -609,9 +614,21 @@ function Studio() {
                   />
                 </section>
 
+                {/* БЛОК 4 «Причёска» (v1.20.0): свадебные и вечерние укладки */}
                 <section
                   className="green-card pop-in rounded-2xl p-4"
                   style={{ animationDelay: "180ms" }}
+                >
+                  <SectionTitle>{t(lang, "sec.hair")}</SectionTitle>
+                  <p className="mb-3 text-sm text-muted-foreground">
+                    {t(lang, "sec.hairHint")}
+                  </p>
+                  <HairPanel hair={hair} onChange={setHair} />
+                </section>
+
+                <section
+                  className="green-card pop-in rounded-2xl p-4"
+                  style={{ animationDelay: "225ms" }}
                 >
                   <SectionTitle>{t(lang, "sec.prompt")}</SectionTitle>
                   <Textarea

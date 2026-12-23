@@ -180,6 +180,8 @@ interface TryonBody {
   eyes?: Record<string, EyeAreaState>;
   faceTools?: string[];
   eyeTools?: string[];
+  /** v1.20.0: id из HAIRSTYLES ("keep" = не менять) — только для mode=prompt. */
+  hairstyle?: string;
   // Старый конструктор (v35 и раньше) — для вкладок, открытых до обновления
   products?: Record<string, ProductState>;
   brushes?: string[];
@@ -294,17 +296,19 @@ async function callWithRateLimitRetry<T>(
 // QA-аудит: сравниваем оригинал и результат, ищем отклонения оттенков/лишний макияж.
 // Работает на любом движке: Z.AI — бесплатная glm-4.6v-flash,
 // Яндекс — мультимодальный YandexGPT.
+// v1.20.0: hairRequested=true включает в аудит проверку причёски.
 async function auditResult(
   resultDataUrl: string,
   originalDataUrl: string,
-  requested: string
+  requested: string,
+  hairRequested = false
 ): Promise<string> {
   try {
     // Аудит — вспомогательный шаг: ограничиваем его 20 c (мягкий таймаут),
     // чтобы он не съедал бюджет ретрая. Не успел — считаем результат приемлемым.
     const text = await raceWithSoftTimeout(
       visionChatAny({
-        text: buildAuditPrompt(requested),
+        text: buildAuditPrompt(requested, hairRequested),
         images: [originalDataUrl, resultDataUrl],
       }),
       20_000
@@ -362,12 +366,14 @@ export async function POST(req: NextRequest) {
     // Конструктор: три блока («Стиль, образ» → «Лицо» → «Глаза») + инструменты.
     // normalizeSelection дозаполняет дефолты и понимает старый формат
     // (products/brushes/overall) — вкладки, открытые до обновления, не сломаются.
+    // v1.20.0: ещё и причёску (hairstyle, "keep" по умолчанию).
     const selection = normalizeSelection({
       style: body.style,
       face: body.face,
       eyes: body.eyes,
       faceTools: body.faceTools,
       eyeTools: body.eyeTools,
+      hairstyle: body.hairstyle,
       legacy: { products: body.products, brushes: body.brushes, overall: body.overall },
     });
 
@@ -390,7 +396,7 @@ export async function POST(req: NextRequest) {
           {
             success: false,
             error:
-              "Включите хотя бы один продукт в блоках «Лицо» или «Глаза» — или опишите образ словами, иначе ИИ не знает, что наносить.",
+              "Включите хотя бы один продукт в блоках «Лицо» или «Глаза», выберите причёску — или опишите образ словами, иначе ИИ не знает, что делать.",
           },
           { status: 400 }
         );
@@ -442,13 +448,16 @@ export async function POST(req: NextRequest) {
     let audit: string = "none";
     let retried = false;
     const fastMode = body.fastMode === true;
+    // Причёска участвует в QA только в промпт-режиме: в референс-режиме причёска
+    // не запрашивается (v1.20.0), аудит сравнивает только макияж
+    const hairRequested = mode === "prompt" && selection.hairstyle !== "keep";
     const requested =
       mode === "prompt"
         ? buildRequestedSummary({ selection, userPrompt })
         : `makeup transferred from the reference photo: ${description ?? ""}`;
 
     if (pipeline === "edit" && !fastMode && Date.now() - startedAt < AUDIT_LIMIT_MS) {
-      audit = await auditResult(imageDataUrl, body.modelPhoto, requested);
+      audit = await auditResult(imageDataUrl, body.modelPhoto, requested, hairRequested);
       console.log(`[tryon] qa: audit1 at ${((Date.now() - startedAt) / 1000).toFixed(1)}s -> ${audit.slice(0, 120)}`);
       if (audit !== "none" && Date.now() - startedAt < RETRY_LIMIT_MS) {
         try {
